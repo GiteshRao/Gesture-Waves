@@ -80,39 +80,96 @@ export async function camera(
   signal: AbortSignal,
   onFrame: (hand: NormalizedLandmark[] | undefined, now: number) => void,
   fail: (e: Error) => void,
+  progress: (message: string) => void,
 ) {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      width: { ideal: 640 },
-      height: { ideal: 480 },
-      facingMode: "user",
-    },
+  if (!navigator.mediaDevices?.getUserMedia)
+    throw new Error(
+      "Camera unavailable. Open this HTTPS page directly in Chrome or Edge.",
+    );
+  let timer: number;
+  const stage = (message: string, seconds: number, recovery: string) => {
+    if (signal.aborted) return;
+    window.clearTimeout(timer);
+    progress(message);
+    timer = window.setTimeout(() => fail(new Error(recovery)), seconds * 1000);
+  };
+  signal.addEventListener("abort", () => window.clearTimeout(timer), {
+    once: true,
   });
-  const stop = () => stream.getTracks().forEach((t) => t.stop());
-  if (signal.aborted) {
-    stop();
-    return;
-  }
-  signal.addEventListener("abort", stop, { once: true });
-  stream.getVideoTracks()[0].onended = () =>
-    fail(new Error("Camera disconnected."));
-  video.srcObject = stream;
-  await video.play();
-  const { FilesetResolver, HandLandmarker, DrawingUtils } = await import(
-    "@mediapipe/tasks-vision"
+  stage(
+    "Allow camera access in your browser�",
+    30,
+    "Camera permission timed out. Allow camera access in site settings and retry in Chrome or Edge.",
   );
-  const files = await FilesetResolver.forVisionTasks("/vision");
-  if (signal.aborted) return;
-  const tracker = await HandLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: "/hand_landmarker.task" },
-    runningMode: "VIDEO",
-    numHands: 1,
-  });
-  if (signal.aborted) {
-    tracker.close();
-    return;
+  async function startVideo() {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+        facingMode: "user",
+      },
+    });
+    const stop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (video.srcObject === stream) video.srcObject = null;
+    };
+    if (signal.aborted) return stop();
+    signal.addEventListener("abort", stop, { once: true });
+    stream.getVideoTracks()[0].onended = () =>
+      fail(new Error("Camera disconnected."));
+    stage(
+      "Starting video�",
+      10,
+      "No video received. Close other camera apps and retry.",
+    );
+    video.muted = true;
+    video.srcObject = stream;
+    await video.play();
+    stage(
+      "Camera on � Loading hand tracker�",
+      60,
+      "Tracker timed out. Check your connection and retry with hardware acceleration enabled.",
+    );
   }
+  async function loadTracker() {
+    const [vision, model] = await Promise.all([
+      import("@mediapipe/tasks-vision"),
+      fetch("/hand_landmarker.task", { signal }).then(async (response) => {
+        if (
+          !response.ok ||
+          response.headers.get("content-type")?.includes("text/html")
+        )
+          throw new Error("Hand model unavailable. Refresh and retry.");
+        return new Uint8Array(await response.arrayBuffer());
+      }),
+    ]);
+    signal.throwIfAborted();
+    const files = await vision.FilesetResolver.forVisionTasks("/vision");
+    signal.throwIfAborted();
+    const tracker = await vision.HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetBuffer: model, delegate: "CPU" },
+      runningMode: "VIDEO",
+      numHands: 1,
+    });
+    if (signal.aborted) tracker.close();
+    else
+      signal.addEventListener("abort", () => tracker.close(), { once: true });
+    return { tracker, vision };
+  }
+  const [
+    ,
+    {
+      tracker,
+      vision: { DrawingUtils, HandLandmarker },
+    },
+  ] = await Promise.all([startVideo(), loadTracker()]);
+  if (signal.aborted) return;
+  stage(
+    "Starting hand detection�",
+    10,
+    "Camera frames stalled. Stop other video apps and retry.",
+  );
   const ctx = canvas.getContext("2d")!,
     draw = new DrawingUtils(ctx);
   let id = 0,
@@ -121,7 +178,6 @@ export async function camera(
     "abort",
     () => {
       cancelAnimationFrame(id);
-      tracker.close();
       ctx.clearRect(0, 0, 320, 240);
     },
     { once: true },
@@ -130,6 +186,7 @@ export async function camera(
     if (signal.aborted) return;
     try {
       if (video.readyState >= 2 && last !== video.currentTime) {
+        if (last === -1) window.clearTimeout(timer);
         last = video.currentTime;
         const hand = tracker.detectForVideo(video, now).landmarks[0];
         ctx.clearRect(0, 0, 320, 240);

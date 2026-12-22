@@ -171,10 +171,15 @@ export default function WebStudio() {
       lastClick = -Infinity;
     function fail(e: Error) {
       if (!abort.signal.aborted) {
+        abort.abort();
         label(
           e.name === "NotAllowedError"
-            ? "Allow camera access and retry."
-            : e.message || "Camera unavailable",
+            ? "Allow camera access in site settings and retry in Chrome or Edge."
+            : e.name === "NotReadableError"
+              ? "Camera busy. Close other camera apps and retry."
+              : e.name === "NotFoundError"
+                ? "No camera found. Connect a camera and retry."
+                : e.message || "Camera unavailable",
         );
         set(false);
       }
@@ -260,6 +265,7 @@ export default function WebStudio() {
         }
       },
       fail,
+      label,
     ).catch(fail);
     return () => {
       abort.abort();
