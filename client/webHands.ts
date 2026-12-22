@@ -1,0 +1,155 @@
+import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
+export type Action = "left" | "right" | "up" | "down" | "pinch";
+export class Motion {
+  points: number[][] = [];
+  guard = [0, 0];
+  last = [-Infinity, -Infinity];
+  origin = [0, 0];
+  held = false;
+  open = false;
+  seen = -Infinity;
+  reset() {
+    this.points = [];
+    this.open = false;
+    this.held = false;
+    this.guard = [0, 0];
+  }
+  read(hand: NormalizedLandmark[], now: number, level: number) {
+    const gap = (a: number, b: number) =>
+      Math.hypot((hand[a].x - hand[b].x) * 1.33, hand[a].y - hand[b].y);
+    const span = Math.max(0.02, gap(5, 17), gap(0, 9) * 0.85);
+    const pinch = gap(4, 8) / span,
+      right = gap(8, 12) / span;
+    if (now - this.seen > 170) this.reset();
+    this.seen = now;
+    const x = 1 - hand[8].x,
+      y = hand[8].y;
+    let click = "",
+      action: Action | null = null;
+    if (pinch > 0.48 && right > 0.32) {
+      this.open = true;
+      this.held = false;
+    }
+    if (this.open && !this.held && (pinch < 0.3 || right < 0.18)) {
+      this.held = true;
+      click = pinch < 0.3 ? "left" : "right";
+      if (click === "left") action = "pinch";
+    }
+    const p = [0, 5, 9, 13, 17].map((i) => hand[i]);
+    const pos = [
+      1 - p.reduce((s, m) => s + m.x, 0) / 5,
+      p.reduce((s, m) => s + m.y, 0) / 5,
+    ];
+    this.points = this.points.filter((v) => now - v[2] < 160);
+    for (let i = 0; i < 2; i++) {
+      if (
+        now - this.last[i] > 950 ||
+        (pos[i] - this.origin[i]) * this.guard[i] < -0.055
+      )
+        this.guard[i] = 0;
+    }
+    if (!action && pinch > 0.33) {
+      for (const v of this.points) {
+        const d = pos.map((n, i) => n - v[i]);
+        const axis = Math.abs(d[0]) > Math.abs(d[1]) ? 0 : 1;
+        const delta = d[axis],
+          dir = Math.sign(delta);
+        if (
+          Math.abs(delta) < 0.099 - 0.0006 * level ||
+          Math.abs(delta) < 1.25 * Math.abs(d[1 - axis])
+        )
+          continue;
+        if (this.guard[axis] === -dir) continue;
+        if (now - this.last[axis] < 140) continue;
+        if (this.guard[axis] === dir && now - this.last[axis] < 300) continue;
+        this.guard[axis] = dir;
+        this.last[axis] = now;
+        this.origin[axis] = v[axis];
+        action = axis ? (dir > 0 ? "down" : "up") : dir > 0 ? "right" : "left";
+        break;
+      }
+    }
+    if (action) this.points = [];
+    this.points.push([...pos, now]);
+    return { x, y, click, action, lock: this.held || pinch < 0.43 };
+  }
+}
+export async function camera(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+  onFrame: (hand: NormalizedLandmark[] | undefined, now: number) => void,
+  fail: (e: Error) => void,
+) {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      facingMode: "user",
+    },
+  });
+  const stop = () => stream.getTracks().forEach((t) => t.stop());
+  if (signal.aborted) {
+    stop();
+    return;
+  }
+  signal.addEventListener("abort", stop, { once: true });
+  stream.getVideoTracks()[0].onended = () =>
+    fail(new Error("Camera disconnected."));
+  video.srcObject = stream;
+  await video.play();
+  const { FilesetResolver, HandLandmarker, DrawingUtils } = await import(
+    "@mediapipe/tasks-vision"
+  );
+  const files = await FilesetResolver.forVisionTasks("/vision");
+  if (signal.aborted) return;
+  const tracker = await HandLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: "/hand_landmarker.task" },
+    runningMode: "VIDEO",
+    numHands: 1,
+  });
+  if (signal.aborted) {
+    tracker.close();
+    return;
+  }
+  const ctx = canvas.getContext("2d")!,
+    draw = new DrawingUtils(ctx);
+  let id = 0,
+    last = -1;
+  signal.addEventListener(
+    "abort",
+    () => {
+      cancelAnimationFrame(id);
+      tracker.close();
+      ctx.clearRect(0, 0, 320, 240);
+    },
+    { once: true },
+  );
+  function loop(now: number) {
+    if (signal.aborted) return;
+    try {
+      if (video.readyState >= 2 && last !== video.currentTime) {
+        last = video.currentTime;
+        const hand = tracker.detectForVideo(video, now).landmarks[0];
+        ctx.clearRect(0, 0, 320, 240);
+        if (hand) {
+          draw.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS, {
+            color: "#5eead4",
+            lineWidth: 2,
+          });
+          draw.drawLandmarks(hand, {
+            radius: 2,
+            color: "white",
+            fillColor: "#a78bfa",
+          });
+        }
+        onFrame(hand, now);
+      }
+      if (!signal.aborted) id = requestAnimationFrame(loop);
+    } catch (e) {
+      fail(e as Error);
+    }
+  }
+  id = requestAnimationFrame(loop);
+}

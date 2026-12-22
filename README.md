@@ -1,5 +1,7 @@
 # GestureWave
 
+**[Launch the browser edition](https://gesture-waves-preview.onrender.com/) · [Browser controls](#browser-edition-on-render)**
+
 Control a Windows PC with a webcam and microphone. GestureWave turns hand movements into mouse clicks, keystrokes, slide changes, and game controls. Its voice assistant, Jarvis, can launch apps and respond to spoken commands.
 
 [Install and run](#install-and-run) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [Development](#development)
@@ -139,18 +141,21 @@ Outside the follow-up window, say **“Jarvis, stop listening”** or click **St
 | Gestures appear but the game does nothing | Leave Practice, focus the game, and check that the window title and key bindings match. |
 | Voice recognition fails | Check the default input device, internet connection, and dashboard status. Speak after calibration. |
 
-## Render dashboard preview
+## Browser edition on Render
 
-Use **New → Blueprint** in Render and connect this repository on `master`. The [Blueprint](render.yaml) builds a static dashboard with client-side routing. For manual setup, create a **Static Site** with these settings.
+[Open GestureWave online](https://gesture-waves-preview.onrender.com/) without installing Python. Use a current desktop browser, allow camera access when prompted, and show one open hand. F9 stops the camera. Video processing runs on the device using [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) and the [float16 model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task).
 
-| Setting | Value |
+| Browser tool | How to use it |
 | --- | --- |
-| Environment variable | `SKIP_INSTALL_DEPS=true` |
-| Build command | `npm ci --include=dev && npm run build:preview` |
-| Publish directory | `dist/spa` |
-| Rewrite | `/*` to `/index.html` |
+| Virtual Mouse | Move the in-page cursor with the index finger. Pinch to select a tool and draw in the canvas. |
+| Virtual Keyboard | Pinch to enter the highlighted key. Touch index and middle fingers to delete. Copy notes before navigating away. |
+| Presentation | Load a local PDF. Swipe left or right through the slides. |
+| Gaming | Play Orbit Dash. Pinch to play or pause and swipe to move, jump or duck. |
+| Voice | Ask Jarvis to tell the time, open a tool or search. Speech support varies by browser and audio may be sent to its recognition service. Typed commands also work. |
 
-The preview disables desktop controls and skips Python installation. Run the [Windows setup](#install-and-run) to use the webcam, desktop voice assistant, and keyboard or mouse automation on your PC.
+Browser controls operate within GestureWave. The instructions above for controlling Windows, native apps, and external games apply to the desktop edition.
+
+Render uses [render.yaml](render.yaml) with SKIP_INSTALL_DEPS=true, an npm-only build and a rewrite to index.html. To test the hosted build, run `npm run build:preview` followed by `npx vite preview --outDir dist/spa`.
 
 ## Development
 

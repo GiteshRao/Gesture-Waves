@@ -1,0 +1,64 @@
+.studio {
+  min-height: 100vh;
+  color: #f8fafc;
+  background:
+    radial-gradient(ellipse at top right, #362052, transparent 65%), #080e20;
+  font-family: Inter, system-ui, sans-serif;
+}
+.studio .panel {
+  padding: clamp(14px, 2.5vw, 28px);
+  background: #131a32db;
+  border: 1px solid #394166;
+  border-radius: 22px;
+  transition: border-color 0.2s;
+}
+.studio a.panel:hover {
+  border-color: #5eead4;
+}
+.studio p {
+  color: #bfc9dc;
+  line-height: 1.6;
+  font-size: 0.95rem;
+}
+.studio aside p {
+  font-size: 0.8rem;
+}
+.studio button,
+.studio nav a {
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #293451;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.studio button:hover,
+.studio nav a:hover {
+  background: #474577;
+  color: white;
+}
+.studio button:disabled {
+  opacity: 0.45;
+}
+.studio button.primary,
+.studio [aria-pressed="true"] {
+  background: #5eead4;
+  color: #092130;
+}
+.studio .key {
+  width: 9%;
+  padding: 15px 0;
+  font-size: clamp(0.8rem, 2vw, 1.2rem);
+}
+@media (max-width: 1023px) {
+  .studio aside > div:first-child {
+    float: left;
+    width: 32%;
+    margin: 0 14px 6px 0;
+  }
+  .studio aside button {
+    width: auto;
+  }
+  .studio aside label {
+    clear: both;
+  }
+}
