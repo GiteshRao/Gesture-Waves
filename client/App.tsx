@@ -13,14 +13,10 @@ import VirtualMouse from "./pages/VirtualMouse";
 import PresentationMode from "./pages/PresentationMode";
 import GamingMode from "./pages/GamingMode";
 
-import { lazy, Suspense } from "react";
-const Studio = lazy(() => import("./WebStudio"));
+
 const queryClient = new QueryClient();
 
 export function App() {
-  if (import.meta.env.MODE === "hosted") return (
-    <BrowserRouter><Suspense fallback={<p>Loading GestureWave…</p>}><Studio /></Suspense></BrowserRouter>
-  );
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

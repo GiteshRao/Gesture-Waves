@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Hand, Mic, Keyboard, Gamepad2, Presentation, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+import { hosted } from "@/browserMode";
 import { useNavigate } from "react-router-dom";
 
 export default function Index() {
@@ -33,7 +34,7 @@ export default function Index() {
           <nav className="hidden md:flex items-center gap-8">
             <a href="#features" className="text-gray-300 hover:text-white transition">Features</a>
             <a href="#use-cases" className="text-gray-300 hover:text-white transition">Use Cases</a>
-            <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
+            <Button onClick={() => document.getElementById("features")?.scrollIntoView()} className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
               Get Started
             </Button>
           </nav>
@@ -61,18 +62,18 @@ export default function Index() {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4">
-                <Button size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0 text-lg h-12">
-                  Start Free Trial
+                <Button onClick={() => document.getElementById("features")?.scrollIntoView()} size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0 text-lg h-12">
+                  Explore Features
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-                <Button size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
-                  Watch Demo
+                <Button onClick={() => navigate(hosted ? "/presentation-mode#controls" : "/presentation-mode")} size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
+                  Try Demo
                 </Button>
               </div>
 
               <div className="flex items-center gap-6 text-sm text-gray-400">
                 <div>✓ No subscription</div>
-                <div>✓ Works offline</div>
+                <div>✓ {hosted ? "Runs in your browser" : "Works offline"}</div>
                 <div>✓ Fast & reliable</div>
               </div>
             </div>
@@ -113,7 +114,7 @@ export default function Index() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Feature 1 */}
-            <div onClick={() => navigate('/voice-assistant')} className="group relative p-6 rounded-xl border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-300 cursor-pointer">
+            <a href="/voice-assistant" className="group relative p-6 rounded-xl border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-300 cursor-pointer">
               <div className="absolute inset-0 bg-gradient-to-br from-purple-600/0 to-pink-600/0 group-hover:from-purple-600/10 group-hover:to-pink-600/10 rounded-xl transition-all duration-300"></div>
               <div className="relative">
                 <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -124,10 +125,10 @@ export default function Index() {
                   Natural language commands for a truly hands-free experience
                 </p>
               </div>
-            </div>
+            </a>
 
             {/* Feature 3 */}
-            <div onClick={() => navigate('/virtual-keyboard')} className="group relative p-6 rounded-xl border border-cyan-500/20 bg-cyan-500/5 hover:bg-cyan-500/10 transition-all duration-300 cursor-pointer">
+            <a href="/virtual-keyboard" className="group relative p-6 rounded-xl border border-cyan-500/20 bg-cyan-500/5 hover:bg-cyan-500/10 transition-all duration-300 cursor-pointer">
               <div className="absolute inset-0 bg-gradient-to-br from-cyan-600/0 to-blue-600/0 group-hover:from-cyan-600/10 group-hover:to-blue-600/10 rounded-xl transition-all duration-300"></div>
               <div className="relative">
                 <div className="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -138,10 +139,10 @@ export default function Index() {
                   Type and input text without touching your physical keyboard
                 </p>
               </div>
-            </div>
+            </a>
 
             {/* Feature 4 */}
-            <div onClick={() => navigate('/virtual-mouse')} className="group relative p-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 hover:bg-emerald-500/10 transition-all duration-300 cursor-pointer">
+            <a href="/virtual-mouse" className="group relative p-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 hover:bg-emerald-500/10 transition-all duration-300 cursor-pointer">
               <div className="absolute inset-0 bg-gradient-to-br from-emerald-600/0 to-cyan-600/0 group-hover:from-emerald-600/10 group-hover:to-cyan-600/10 rounded-xl transition-all duration-300"></div>
               <div className="relative">
                 <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-cyan-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -152,10 +153,10 @@ export default function Index() {
                   Precise pointer control with gesture-based interactions
                 </p>
               </div>
-            </div>
+            </a>
 
             {/* Feature 5 */}
-            <div onClick={() => navigate('/presentation-mode')} className="group relative p-6 rounded-xl border border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-300 cursor-pointer">
+            <a href="/presentation-mode" className="group relative p-6 rounded-xl border border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-300 cursor-pointer">
               <div className="absolute inset-0 bg-gradient-to-br from-blue-600/0 to-cyan-600/0 group-hover:from-blue-600/10 group-hover:to-cyan-600/10 rounded-xl transition-all duration-300"></div>
               <div className="relative">
                 <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -166,10 +167,10 @@ export default function Index() {
                   Control presentations with gesture-based slide navigation
                 </p>
               </div>
-            </div>
+            </a>
 
             {/* Feature 6 */}
-            <div onClick={() => navigate('/gaming-mode')} className="group relative p-6 rounded-xl border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-300 cursor-pointer">
+            <a href="/gaming-mode" className="group relative p-6 rounded-xl border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-300 cursor-pointer">
               <div className="absolute inset-0 bg-gradient-to-br from-purple-600/0 to-pink-600/0 group-hover:from-purple-600/10 group-hover:to-pink-600/10 rounded-xl transition-all duration-300"></div>
               <div className="relative">
                 <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -180,7 +181,7 @@ export default function Index() {
                   Immersive gesture-based controls for a new dimension of gaming
                 </p>
               </div>
-            </div>
+            </a>
           </div>
         </div>
       </section>
@@ -207,9 +208,9 @@ export default function Index() {
                 <p className="text-gray-300 mb-4">
                   Control your slides and navigate with natural hand gestures. Perfect for boardrooms and conferences.
                 </p>
-                <div className="flex items-center text-blue-400 font-medium">
+                <a href="/presentation-mode" className="flex items-center text-blue-400 font-medium">
                   Learn more <ArrowRight className="w-4 h-4 ml-2" />
-                </div>
+                </a>
               </div>
             </div>
 
@@ -222,7 +223,7 @@ export default function Index() {
                 </div>
                 <h3 className="text-2xl font-semibold mb-3">Gaming</h3>
                 <p className="text-gray-300 mb-4">
-                  Move your hand to jump, slide, or switch lanes. Customize the keys for your game.
+                  Move your hand to jump, slide, or switch lanes. {hosted ? "Play Orbit Dash in this tab." : "Customize the keys for your game."}
                 </p>
                 <a href="/gaming-mode" className="flex items-center text-purple-400 font-medium">
                   Open Gaming Mode <ArrowRight className="w-4 h-4 ml-2" />
@@ -241,15 +242,15 @@ export default function Index() {
             <div className="relative z-10">
               <h2 className="text-4xl font-bold mb-4">Ready to Transform Your Workflow?</h2>
               <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
-                Join thousands of professionals who've already switched to hands-free computing
+                Choose a tool to get started with hands-free controls.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Button size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0 text-lg h-12">
-                  Start Free Trial
+                <Button onClick={() => document.getElementById("features")?.scrollIntoView()} size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0 text-lg h-12">
+                  Explore Features
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-                <Button size="lg" variant="outline" className="border-gray-600 text-white hover:bg-white/10 text-lg h-12">
-                  Contact Sales
+                <Button asChild size="lg" variant="outline" className="border-gray-600 text-white hover:bg-white/10 text-lg h-12">
+                <a href="https://github.com/GiteshRao/Gesture-Waves">View on GitHub</a>
                 </Button>
               </div>
             </div>

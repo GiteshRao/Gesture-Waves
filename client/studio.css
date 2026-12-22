@@ -1,14 +1,10 @@
 .studio {
-  min-height: 100vh;
   color: #f8fafc;
-  background:
-    radial-gradient(ellipse at top right, #362052, transparent 65%), #080e20;
-  font-family: Inter, system-ui, sans-serif;
 }
 .studio .panel {
   padding: clamp(14px, 2.5vw, 28px);
-  background: #131a32db;
-  border: 1px solid #394166;
+  background: #0f172acc;
+  border: 1px solid rgb(139 92 246 / 30%);
   border-radius: 22px;
   transition: border-color 0.2s;
 }
@@ -41,8 +37,8 @@
 }
 .studio button.primary,
 .studio [aria-pressed="true"] {
-  background: #5eead4;
-  color: #092130;
+  background: linear-gradient(110deg, #2563eb, #9333ea);
+  color: white;
 }
 .studio .key {
   width: 9%;

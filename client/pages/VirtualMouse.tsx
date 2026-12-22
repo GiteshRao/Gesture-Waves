@@ -1,3 +1,5 @@
+import WebStudio from "@/WebStudio";
+import { hosted, openControls } from "@/browserMode";
 import { Button } from "@/components/ui/button";
 import { Hand, ArrowRight, Check, Target, Zap, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -136,7 +138,7 @@ export default function VirtualMouse() {
           <nav className="hidden md:flex items-center gap-8">
             <a href="/" className="text-gray-300 hover:text-white transition">Home</a>
             <a href="#features" className="text-gray-300 hover:text-white transition">Features</a>
-            <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
+            <Button onClick={hosted ? openControls : undefined} className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
               Get Started
             </Button>
           </nav>
@@ -171,17 +173,18 @@ export default function VirtualMouse() {
                       ? "bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700" 
                       : "bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700"
                   } text-white border-0 text-lg h-12`}
-                  onClick={handleTryVirtualMouse}
-                  disabled={import.meta.env.MODE === "hosted"}
+                  onClick={hosted ? openControls : handleTryVirtualMouse}
+
                 >
                   {isGestureActive ? "Stop Virtual Mouse" : "Try Virtual Mouse"}
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-                <Button size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
+                <Button onClick={() => location.hash = "features"} size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
                   View Docs
                 </Button>
               </div>
 
+              {!hosted && (<>
               <div className="rounded-xl border border-purple-400/25 bg-slate-900/70 p-5">
                 <label htmlFor="mouse-speed" className="flex justify-between font-semibold">
                   Mouse sensitivity
@@ -213,6 +216,7 @@ export default function VirtualMouse() {
                   F9 stops the mouse.
                 </p>
               </div>
+              </>)}
 
               <div className="space-y-3 text-sm text-gray-300">
                 <div className="flex items-center gap-2">
@@ -253,8 +257,10 @@ export default function VirtualMouse() {
         </div>
       </section>
 
+      {hosted && <WebStudio />}
+
       {/* Key Features */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
+      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl sm:text-5xl font-bold mb-4">Advanced Pointer Control</h2>
@@ -388,7 +394,7 @@ export default function VirtualMouse() {
               <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
                 Experience precise, gesture-based pointer control. Intuitive, responsive, and completely hands-free.
               </p>
-              <Button size="lg" className="bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white border-0 text-lg h-12">
+              <Button onClick={hosted ? openControls : undefined} size="lg" className="bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white border-0 text-lg h-12">
                 Get Started Now
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>

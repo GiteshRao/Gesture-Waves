@@ -1,14 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  Camera,
-  Hand,
-  MousePointer2,
-  Gamepad2,
-  Keyboard,
-  Mic,
-  Presentation,
-} from "lucide-react";
+import { Camera, MousePointer2 } from "lucide-react";
 import { Motion, camera, type Action } from "./webHands";
 import WebRunner from "./WebRunner";
 import { Slides, Voice } from "./BrowserTools";
@@ -18,31 +10,26 @@ const modes = [
   [
     "virtual-mouse",
     "Virtual Mouse",
-    MousePointer2,
     "Point and pinch to click. Draw or erase with your index finger.",
   ],
   [
     "virtual-keyboard",
     "Virtual Keyboard",
-    Keyboard,
     "Compose notes by pointing at keys and pinching.",
   ],
   [
     "presentation-mode",
     "Presentation Mode",
-    Presentation,
     "Present your PDF and change slides with a swipe.",
   ],
   [
     "gaming-mode",
     "Gaming Mode",
-    Gamepad2,
-    "Play Orbit Dash with short flicks and pinches.",
+    "Play Orbit Dash with short flicks and pinches. External games require the Windows edition.",
   ],
   [
     "voice-assistant",
     "Voice Assistant",
-    Mic,
     "Speak to Jarvis to open tools, search and ask questions.",
   ],
 ] as const;
@@ -120,7 +107,13 @@ function Notes() {
 }
 
 export default function WebStudio() {
-  const path = useLocation().pathname.slice(1),
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash === "#controls")
+      document.getElementById("controls")?.scrollIntoView();
+    else if (!hash) window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  const path = pathname.slice(1),
     go = useNavigate();
   const mode = modes.find((m) => m[0] === path),
     mouse = path === "virtual-mouse",
@@ -280,201 +273,150 @@ export default function WebStudio() {
     report("");
     choose("Point");
   }, [path]);
+  if (!mode) return null;
   return (
-    <main className="studio">
-      <div className="max-w-6xl mx-auto p-4 sm:p-8">
-        <header className="flex justify-between items-center gap-4 mb-8">
-          <Link className="flex items-center gap-2 text-xl font-bold" to="/">
-            <Hand className="text-teal-300" /> GestureWave
-          </Link>
-          <a
-            href="https://github.com/GiteshRao/Gesture-Waves#install-and-run"
-            className="text-sm text-slate-300 underline"
+    <section
+      id="controls"
+      className="studio scroll-mt-20 max-w-6xl mx-auto p-4 sm:p-8"
+    >
+      <nav className="flex gap-2 flex-wrap mb-6">
+        {modes.map(([id, name]) => (
+          <Link
+            key={id}
+            className={path === id ? "text-teal-200" : "text-slate-400"}
+            to={"/" + id + "#controls"}
           >
-            Windows edition ↗
-          </a>
-        </header>
-        {!mode ? (
-          <>
-            <div className="pt-10 pb-9">
-              <div className="text-teal-300 tracking-widest text-xs font-bold">
-                BROWSER EDITION
-              </div>
-              <h1 className="text-4xl sm:text-6xl font-extrabold my-5">
-                Hands-free tools.
-                <br />
-                <span className="text-purple-300">Right in your browser.</span>
-              </h1>
-              <p>Choose a tool to begin. No installation required.</p>
+            {name}
+          </Link>
+        ))}
+      </nav>
+      <h2 className="text-3xl font-bold mb-2">{mode[1]} controls</h2>
+      <p>{mode[2]}</p>
+      <div
+        className={
+          "grid gap-4 mt-6 " + (voice ? "" : "lg:grid-cols-[1fr_280px]")
+        }
+      >
+        {!voice && (
+          <aside className="panel lg:order-last lg:sticky lg:top-24 self-start space-y-3">
+            <div className="relative aspect-[4/3] bg-black rounded-xl overflow-hidden max-h-52 mx-auto">
+              <video
+                ref={video}
+                muted
+                playsInline
+                className="absolute w-full h-full -scale-x-100"
+              />
+              <canvas
+                ref={outline}
+                width={320}
+                height={240}
+                className="absolute w-full h-full -scale-x-100"
+              />
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              {modes.map(([id, name, Icon, info]) => (
-                <Link
-                  className="panel hover:border-teal-300"
-                  key={id}
-                  to={"/" + id}
-                >
-                  <Icon className="text-teal-300 mb-6" size={32} />
-                  <h2 className="font-bold text-xl mb-2">{name} ↗</h2>
-                  <p>{info}</p>
-                </Link>
-              ))}
+            <div className="text-sm text-teal-200 break-words" role="status">
+              {status} {running && last && " · " + last}
             </div>
-            <p className="mt-8">
-              Camera tracking runs on your device. For desktop apps and external
-              games such as Subway Surfers, use the Windows edition.
-            </p>
-          </>
-        ) : (
-          <>
-            <nav className="flex gap-2 flex-wrap mb-6">
-              {modes.map(([id, name]) => (
-                <Link
-                  key={id}
-                  className={path === id ? "text-teal-200" : "text-slate-400"}
-                  to={"/" + id}
-                >
-                  {name}
-                </Link>
-              ))}
-            </nav>
-            <h1 className="text-3xl font-bold mb-2">{mode[1]}</h1>
-            <p>{mode[3]}</p>
-            <div
-              className={
-                "grid gap-4 mt-6 " + (voice ? "" : "lg:grid-cols-[1fr_280px]")
-              }
+            <button
+              className="primary w-full"
+              onClick={() => {
+                if (running) label("Camera off");
+                report("");
+                set(!running);
+              }}
             >
-              {!voice && (
-                <aside className="panel lg:order-last self-start space-y-3">
-                  <div className="relative aspect-[4/3] bg-black rounded-xl overflow-hidden max-h-52 mx-auto">
-                    <video
-                      ref={video}
-                      muted
-                      playsInline
-                      className="absolute w-full h-full -scale-x-100"
-                    />
-                    <canvas
-                      ref={outline}
-                      width={320}
-                      height={240}
-                      className="absolute w-full h-full -scale-x-100"
-                    />
-                  </div>
-                  <div
-                    className="text-sm text-teal-200 break-words"
-                    role="status"
-                  >
-                    {status} {running && last && " · " + last}
-                  </div>
+              <Camera size={17} className="inline mr-2" />
+              {running ? "Stop camera" : "Start camera"}
+            </button>
+            <label className="block text-sm">
+              Sensitivity · {level}%
+              <input
+                className="block mt-2 w-full accent-teal-300"
+                type="range"
+                value={level}
+                onChange={(e) => adjust(+e.target.value)}
+              />
+            </label>
+            <p>
+              Camera stays in this tab. Press F9 to stop. Switch tools to start
+              a new session.
+            </p>
+          </aside>
+        )}
+        <section className="panel min-w-0 space-y-4">
+          {voice ? (
+            <Voice go={(url) => go(url + "#controls")} />
+          ) : keyboard ? (
+            <Notes />
+          ) : mouse ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {["Point", "Draw", "Erase"].map((t) => (
                   <button
-                    className="primary w-full"
+                    aria-pressed={tool === t}
+                    key={t}
                     onClick={() => {
-                      if (running) label("Camera off");
-                      report("");
-                      set(!running);
+                      stroke.current = undefined;
+                      choose(t);
                     }}
                   >
-                    <Camera size={17} className="inline mr-2" />
-                    {running ? "Stop camera" : "Start camera"}
+                    {t}
                   </button>
-                  <label className="block text-sm">
-                    Sensitivity · {level}%
-                    <input
-                      className="block mt-2 w-full accent-teal-300"
-                      type="range"
-                      value={level}
-                      onChange={(e) => adjust(+e.target.value)}
-                    />
-                  </label>
-                  <p>
-                    Camera stays in this tab. Press F9 to stop. Switch tools to
-                    start a new session.
-                  </p>
-                </aside>
-              )}
-              <section className="panel min-w-0 space-y-4">
-                {voice ? (
-                  <Voice go={go} />
-                ) : keyboard ? (
-                  <Notes />
-                ) : mouse ? (
-                  <>
-                    <div className="flex flex-wrap gap-2">
-                      {["Point", "Draw", "Erase"].map((t) => (
-                        <button
-                          aria-pressed={tool === t}
-                          key={t}
-                          onClick={() => {
-                            stroke.current = undefined;
-                            choose(t);
-                          }}
-                        >
-                          {t}
-                        </button>
-                      ))}
-                      {["#5eead4", "#f9a8d4", "#fcd34d"].map((c) => (
-                        <button
-                          key={c}
-                          aria-label={"Ink " + c}
-                          onClick={() => {
-                            color(c);
-                            choose("Draw");
-                          }}
-                          style={{
-                            background: c,
-                            border: ink === c ? "3px solid white" : "none",
-                          }}
-                        />
-                      ))}
-                      <button
-                        onClick={() =>
-                          pad.current
-                            ?.getContext("2d")
-                            ?.clearRect(0, 0, 800, 460)
-                        }
-                      >
-                        Clear
-                      </button>
-                    </div>
-                    <canvas
-                      className="w-full rounded-xl bg-[#090f22] touch-none"
-                      ref={pad}
-                      width={800}
-                      height={460}
-                      onPointerDown={(e) => {
-                        stroke.current = undefined;
-                        if (tool !== "Point") draw(e.clientX, e.clientY);
-                      }}
-                      onPointerMove={(e) => {
-                        if (e.buttons && tool !== "Point")
-                          draw(e.clientX, e.clientY);
-                      }}
-                    />
-                    <p>
-                      Point with your index finger and pinch thumb to index to
-                      select a tool or link. Touch index to middle to switch
-                      between draw and erase. The pointer works inside this
-                      page.
-                    </p>
-                  </>
-                ) : path === "gaming-mode" ? (
-                  <WebRunner input={input} />
-                ) : (
-                  <Slides input={input} />
-                )}
-              </section>
-            </div>
-          </>
-        )}
-        <div
-          hidden
-          ref={cursor}
-          className="fixed top-0 left-0 pointer-events-none z-50"
-        >
-          <MousePointer2 size={30} fill="#14b8a6" stroke="white" />
-        </div>
+                ))}
+                {["#5eead4", "#f9a8d4", "#fcd34d"].map((c) => (
+                  <button
+                    key={c}
+                    aria-label={"Ink " + c}
+                    onClick={() => {
+                      color(c);
+                      choose("Draw");
+                    }}
+                    style={{
+                      background: c,
+                      border: ink === c ? "3px solid white" : "none",
+                    }}
+                  />
+                ))}
+                <button
+                  onClick={() =>
+                    pad.current?.getContext("2d")?.clearRect(0, 0, 800, 460)
+                  }
+                >
+                  Clear
+                </button>
+              </div>
+              <canvas
+                className="w-full rounded-xl bg-[#090f22] touch-none"
+                ref={pad}
+                width={800}
+                height={460}
+                onPointerDown={(e) => {
+                  stroke.current = undefined;
+                  if (tool !== "Point") draw(e.clientX, e.clientY);
+                }}
+                onPointerMove={(e) => {
+                  if (e.buttons && tool !== "Point") draw(e.clientX, e.clientY);
+                }}
+              />
+              <p>
+                Point with your index finger and pinch thumb to index to select
+                a tool or link. Touch index to middle to switch between draw and
+                erase. The pointer works inside this page.
+              </p>
+            </>
+          ) : path === "gaming-mode" ? (
+            <WebRunner input={input} />
+          ) : (
+            <Slides input={input} />
+          )}
+        </section>
       </div>
-    </main>
+      <div
+        hidden
+        ref={cursor}
+        className="fixed top-0 left-0 pointer-events-none z-50"
+      >
+        <MousePointer2 size={30} fill="#14b8a6" stroke="white" />
+      </div>
+    </section>
   );
 }

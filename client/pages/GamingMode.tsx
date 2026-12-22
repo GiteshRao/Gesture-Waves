@@ -1,3 +1,5 @@
+import WebStudio from "@/WebStudio";
+import { hosted } from "@/browserMode";
 import { Gamepad2, ArrowLeft, Hand, Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -62,6 +64,7 @@ export default function GamingMode() {
   const revision = useRef(0);
   const [syncError, setSyncError] = useState(false);
   useEffect(() => {
+    if (hosted) return;
     try {
       for (const [axis, value] of Object.entries(sensitivity))
         localStorage.setItem("gesturewave.classic." + axis, String(value));
@@ -202,6 +205,7 @@ export default function GamingMode() {
         <h1 className="mt-8 mb-3 flex items-center gap-4 text-4xl font-bold">
           <Gamepad2 className="text-fuchsia-400" size={42} /> Gaming Mode
         </h1>
+        {hosted ? <WebStudio /> : (<>
         <p className="text-slate-300">
           Control keyboard games with one hand. For Subway Surfers or Temple
           Run, use a keyboard-enabled version or map arrow keys to swipes in
@@ -486,6 +490,7 @@ export default function GamingMode() {
           Controls pause when you leave the game and resume when you return.
           Hold F9 to stop.
         </p>
+        </>)}
       </div>
     </main>
   );

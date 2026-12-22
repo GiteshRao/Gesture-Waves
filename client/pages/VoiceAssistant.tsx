@@ -1,3 +1,5 @@
+import WebStudio from "@/WebStudio";
+import { hosted, openControls } from "@/browserMode";
 import { Button } from "@/components/ui/button";
 import {
   Mic,
@@ -127,6 +129,7 @@ export default function VoiceAssistant() {
   };
 
   useEffect(() => {
+    if (hosted) return;
     const SpeechRecognition =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
@@ -248,7 +251,7 @@ export default function VoiceAssistant() {
             >
               Features
             </a>
-            <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
+            <Button onClick={hosted ? openControls : undefined} className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
               Get Started
             </Button>
           </nav>
@@ -289,8 +292,8 @@ export default function VoiceAssistant() {
                       ? "bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700"
                       : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
                   } text-white border-0 text-lg h-12`}
-                  onClick={handleTryVoiceAssistant}
-                  disabled={isBrowserListening || import.meta.env.MODE === "hosted"}
+                  onClick={hosted ? openControls : handleTryVoiceAssistant}
+                disabled={isBrowserListening}
                 >
                   {isVoiceActive
                     ? "Stop Voice Assistant"
@@ -298,6 +301,7 @@ export default function VoiceAssistant() {
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
 
+              {!hosted && (<>
                 {/* New: Browser Voice Toggle */}
                 <Button
                   size="lg"
@@ -316,8 +320,10 @@ export default function VoiceAssistant() {
                     ? "Stop wake word test"
                     : "Test wake word"}
                 </Button>
+              </>)}
               </div>
 
+              {!hosted && (<>
               {/* Status Message */}
               <div className="p-4 rounded-lg bg-slate-800/50 border border-slate-700">
                 <p role="status" className="text-sm text-gray-200">
@@ -343,6 +349,7 @@ export default function VoiceAssistant() {
                   speech before the wake word.
                 </p>
               </div>
+              </>)}
 
               <div className="space-y-3 text-sm text-gray-300">
                 <div className="flex items-center gap-2">
@@ -384,8 +391,10 @@ export default function VoiceAssistant() {
         </div>
       </section>
 
+      {hosted && <WebStudio />}
+
       {/* Key Capabilities */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
+      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl sm:text-5xl font-bold mb-4">
@@ -545,7 +554,7 @@ export default function VoiceAssistant() {
                 Start using voice commands to control your PC today. It's
                 intuitive, powerful, and truly hands-free.
               </p>
-              <Button
+              <Button onClick={hosted ? openControls : undefined}
                 size="lg"
                 className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white border-0 text-lg h-12"
               >

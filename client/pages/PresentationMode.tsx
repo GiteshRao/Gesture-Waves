@@ -1,3 +1,5 @@
+import WebStudio from "@/WebStudio";
+import { hosted, openControls } from "@/browserMode";
 import { Button } from "@/components/ui/button";
 import { Presentation, ArrowRight, Check, Zap, Eye, Shield, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -103,7 +105,7 @@ export default function PresentationMode() {
           <nav className="hidden md:flex items-center gap-8">
             <a href="/" className="text-gray-300 hover:text-white transition">Home</a>
             <a href="#features" className="text-gray-300 hover:text-white transition">Features</a>
-            <Button className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white border-0">
+            <Button onClick={hosted ? openControls : undefined} className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white border-0">
               Get Started
             </Button>
           </nav>
@@ -132,8 +134,8 @@ export default function PresentationMode() {
 
               <div className="flex flex-col sm:flex-row gap-4">
                 <Button
-                  onClick={handleTogglePresentation}
-                  disabled={import.meta.env.MODE === "hosted"}
+                  onClick={hosted ? openControls : handleTogglePresentation}
+
                   size="lg"
                   className={`${
                     isPresentationActive
@@ -146,12 +148,14 @@ export default function PresentationMode() {
                 </Button>
               </div>
 
+              {!hosted && (<>
               {/* Status Message */}
               <div className="p-4 rounded-lg bg-slate-800/50 border border-slate-700">
                 <p className="text-sm text-gray-200">
                   <span className="font-medium">Status:</span> {statusMessage}
                 </p>
               </div>
+              </>)}
 
               {/* Gesture Controls */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-gray-300">
@@ -164,8 +168,8 @@ export default function PresentationMode() {
                   <p className="text-gray-400">Previous slide</p>
                 </div>
                 <div className="p-3 rounded-lg border border-red-500/20 bg-red-500/5">
-                  <p className="font-semibold text-white">Hold Open Hand</p>
-                  <p className="text-gray-400">Stop / exit presentation</p>
+                  <p className="font-semibold text-white">{hosted ? "Pinch" : "Hold Open Hand"}</p>
+                  <p className="text-gray-400">{hosted ? "Exit fullscreen" : "Stop / exit presentation"}</p>
                 </div>
               </div>
 
@@ -208,8 +212,10 @@ export default function PresentationMode() {
         </div>
       </section>
 
+      {hosted && <WebStudio />}
+
       {/* Key Features */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
+      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl sm:text-5xl font-bold mb-4">Key Features</h2>
@@ -344,8 +350,8 @@ export default function PresentationMode() {
                 Transform the way you present with gesture and voice control. Engage your audience like never before.
               </p>
               <Button
-                onClick={handleTogglePresentation}
-                disabled={import.meta.env.MODE === "hosted"}
+                onClick={hosted ? openControls : handleTogglePresentation}
+
                 size="lg"
                 className={`${
                   isPresentationActive

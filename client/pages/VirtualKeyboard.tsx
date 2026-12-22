@@ -1,3 +1,5 @@
+import WebStudio from "@/WebStudio";
+import { hosted, openControls } from "@/browserMode";
 import { Button } from "@/components/ui/button";
 import { Keyboard, ArrowRight, Check, Zap, Eye, Shield, Code, MousePointer } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -33,7 +35,7 @@ export default function VirtualKeyboard() {
           <nav className="hidden md:flex items-center gap-8">
             <a href="/" className="text-gray-300 hover:text-white transition">Home</a>
             <a href="#features" className="text-gray-300 hover:text-white transition">Features</a>
-            <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
+            <Button onClick={hosted ? openControls : undefined} className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white border-0">
               Get Started
             </Button>
           </nav>
@@ -62,8 +64,9 @@ export default function VirtualKeyboard() {
 
               <div className="flex flex-col sm:flex-row gap-4">
                 <Button
-                  disabled={import.meta.env.MODE === "hosted"}
+
                   onClick={() => {
+                    if (hosted) return openControls();
                     setShowKeyboard(true);
                     // Call API to open Notepad
                     fetch("/api/keyboard/openNotepad", {
@@ -80,7 +83,7 @@ export default function VirtualKeyboard() {
                   Try Virtual Keyboard
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-                <Button size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
+                <Button onClick={() => location.hash = "features"} size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
                   View Docs
                 </Button>
               </div>
@@ -128,8 +131,10 @@ export default function VirtualKeyboard() {
         </div>
       </section>
 
+      {hosted && <WebStudio />}
+
       {/* Key Features */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
+      <section id="features" className="py-20 px-4 sm:px-6 lg:px-8 bg-slate-900/50">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl sm:text-5xl font-bold mb-4">Key Features</h2>
@@ -263,7 +268,7 @@ export default function VirtualKeyboard() {
               <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
                 Experience the future of typing. Fast, accurate, and completely hands-free.
               </p>
-              <Button size="lg" className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white border-0 text-lg h-12">
+              <Button onClick={hosted ? openControls : undefined} size="lg" className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white border-0 text-lg h-12">
                 Get Started Now
                 <ArrowRight className="w-5 h-5 ml-2" />
               </Button>
