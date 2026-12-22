@@ -145,6 +145,7 @@ Use **New → Blueprint** in Render and connect this repository on `master`. The
 
 | Setting | Value |
 | --- | --- |
+| Environment variable | `SKIP_INSTALL_DEPS=true` |
 | Build command | `npm ci --include=dev && npm run build:preview` |
 | Publish directory | `dist/spa` |
 | Rewrite | `/*` to `/index.html` |
