@@ -8,6 +8,11 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8081,
+    watch: {
+      // The bundled runtimes live here; watching them reloads the page on every
+      // pip/npm write.
+      ignored: ["**/.tools/**", "**/dist/**"],
+    },
     fs: {
       allow: ["./client", "./shared", "./"],
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "server/**"],

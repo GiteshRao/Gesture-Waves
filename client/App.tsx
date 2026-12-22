@@ -10,6 +10,8 @@ import NotFound from "./pages/NotFound";
 import VoiceAssistant from "./pages/VoiceAssistant";
 import VirtualKeyboard from "./pages/VirtualKeyboard";
 import VirtualMouse from "./pages/VirtualMouse";
+import PresentationMode from "./pages/PresentationMode";
+import GamingMode from "./pages/GamingMode";
 
 const queryClient = new QueryClient();
 
@@ -25,6 +27,8 @@ export function App() {
             <Route path="/voice-assistant" element={<VoiceAssistant />} />
             <Route path="/virtual-keyboard" element={<VirtualKeyboard />} />
             <Route path="/virtual-mouse" element={<VirtualMouse />} />
+            <Route path="/presentation-mode" element={<PresentationMode />} />
+            <Route path="/gaming-mode" element={<GamingMode />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

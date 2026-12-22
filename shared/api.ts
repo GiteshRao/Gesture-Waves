@@ -34,3 +34,11 @@ export interface VoiceControlResponse {
   success: boolean;
   message: string;
 }
+
+/**
+ * Response type for presentation control API
+ */
+export interface PresentationControlResponse {
+  success: boolean;
+  message: string;
+}

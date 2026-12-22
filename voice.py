@@ -10,6 +10,11 @@ import subprocess
 import os
 import time
 import threading
+import ast
+import operator
+import re
+import json
+from urllib.parse import quote_plus
 import pyautogui
 import psutil
 from datetime import datetime
@@ -21,9 +26,38 @@ import sys
 # Force unbuffered output
 sys.stdout.flush()
 
+WAKE = re.compile(r"^(?:(?:hey|hi|hello|ok|okay)[, ]+)?jarvis\b[,.!?: ]*", re.I)
+
+
+def notify(status, **fields):
+    print("@voice " + json.dumps(dict(status=status, **fields)), flush=True)
+
+
+def calculate(expression):
+    for word, symbol in (("multiplied by", "*"), ("divided by", "/"), ("times", "*"),
+                         ("plus", "+"), ("minus", "-"), ("x", "*")):
+        expression = re.sub(r"\b" + word + r"\b", symbol, expression)
+    if len(expression) > 100:
+        raise ValueError()
+    ops = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+           ast.Div: operator.truediv, ast.Mod: operator.mod}
+
+    def value(node):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            result = node.value
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+            result = -value(node.operand)
+        elif isinstance(node, ast.BinOp) and type(node.op) in ops:
+            result = ops[type(node.op)](value(node.left), value(node.right))
+        else:
+            raise ValueError()
+        if not abs(result) <= 1e15:
+            raise ValueError()
+        return result
+    return value(ast.parse(expression.strip(), mode="eval").body)
+
+
 class JarvisVoiceAssistant:
-    """Enhanced Alexa-like voice assistant named Jarvis"""
-    
     def __init__(self):
         print("[ROBOT] Initializing Jarvis Voice Assistant...")
         sys.stdout.flush()
@@ -34,15 +68,12 @@ class JarvisVoiceAssistant:
         print("[SUCCESS] Microphone initialized")
         sys.stdout.flush()
         
-        # Test TTS immediately
-        print("[SPEAKER] Testing text-to-speech...")
-        self.speak("Jarvis online and ready for commands, sir.", force=True)
-        
-        # Wake words - now for Jarvis!
-        self.wake_words = ['jarvis', 'hey jarvis', 'ok jarvis', 'hello jarvis']
+        self.recognizer.pause_threshold = .55
+        self.recognizer.non_speaking_duration = .35
+        self.recognizer.operation_timeout = 8
+        self.follow_until = 0
         self.listening = False
-        self.conversation_mode = False
-        
+
         # Jarvis greetings and acknowledgments
         self.greetings = [
             "Yes sir?",
@@ -152,7 +183,7 @@ class JarvisVoiceAssistant:
         return apps
     
     def speak(self, text, force=False):
-        """Convert text to speech with error handling - creates fresh engine each time"""
+        notify("Speaking", reply=text)
         try:
             print(f"[ROBOT] Jarvis: {text}")
             sys.stdout.flush()
@@ -211,77 +242,56 @@ class JarvisVoiceAssistant:
                 pass
             return False
     
-    def listen_for_command(self):
-        """Listen for a single command with better error handling"""
+    def listen_for_command(self, source):
+        follow = time.monotonic() < self.follow_until
+        notify("Listening for a follow-up" if follow else "Listening for Hey Jarvis")
         try:
-            print("[MIC] Listening...")
-            with self.microphone as source:
-                # Adjust for ambient noise
-                self.recognizer.adjust_for_ambient_noise(source, duration=1)
-                # Listen with longer timeout
-                audio = self.recognizer.listen(source, timeout=10, phrase_time_limit=8)
-            
-            print("[TARGET] Processing speech...")
-            # Use the recognize_google method from speech_recognition
-            command = self.recognizer.recognize_google(audio, language='en-US')  # type: ignore
-            print(f"[EAR] Heard: '{command}'")
-            return command.lower()
-            
-        except sr.UnknownValueError:
-            print("[QUESTION] Could not understand audio - please speak clearly")
-            # --- IMPROVEMENT ---
-            self.speak("I'm sorry, I didn't quite catch that. Please speak clearly.")
-            return None
-        except sr.RequestError as e:
-            print(f"[ERROR] Speech recognition service error: {e}")
-            # --- IMPROVEMENT ---
-            self.speak("I'm having trouble connecting to the speech service, sir. Please check the internet connection.")
-            return None
+            audio = self.recognizer.listen(source, timeout=3, phrase_time_limit=8)
+            notify("Recognizing speech")
+            return self.recognizer.recognize_google(audio, language="en-US")
         except sr.WaitTimeoutError:
-            print("[TIMER] No speech detected - continuing to listen...")
             return None
-        except Exception as e:
-            print(f"[ERROR] Unexpected error in listen_for_command: {e}")
-            return None
-    
+        except sr.UnknownValueError:
+            if follow:
+                notify("Could not understand that. Please repeat.")
+                time.sleep(.8)
+        except sr.RequestError:
+            notify("Speech service unavailable. Check your connection.")
+            time.sleep(3)
+
     def open_application(self, app_name):
         """Open an application with detailed feedback"""
         app_name = app_name.lower().strip()
         print(f"[SEARCH] Looking for application: '{app_name}'")
         
-        # Find matching app
-        for app_key, app_path in self.installed_apps.items():
-            if app_name in app_key or app_key in app_name:
-                try:
-                    print(f"[SUCCESS] Found match: {app_key} -> {app_path}")
-                    if app_path.startswith('ms-'):
-                        os.system(f'start {app_path}')
-                    else:
-                        subprocess.Popen([app_path])
-                    
-                    # --- IMPROVEMENT ---
-                    self.speak(random.choice(self.open_ack).format(app=app_key))
-                    return True
-                except Exception as e:
-                    print(f"[ERROR] Error opening {app_key}: {e}")
-        
-        # Fallback - try direct execution
-        try:
-            print(f"[RETRY] Trying direct execution: {app_name}.exe")
-            subprocess.Popen([f"{app_name}.exe"])
-            # --- IMPROVEMENT ---
-            self.speak(random.choice(self.open_ack).format(app=app_name))
-            return True
-        except Exception as e:
-            print(f"[ERROR] Direct execution failed: {e}")
-            self.speak(f"Sorry sir, I couldn't find or open {app_name}")
-            return False
-    
+        aliases = {"google chrome": "chrome", "microsoft edge": "edge",
+                   "note pad": "notepad", "file explorer": "explorer"}
+        app_name = aliases.get(app_name, app_name)
+        if app_name in ("youtube", "google"):
+            return self.open_site(app_name)
+        path = self.installed_apps.get(app_name)
+        if path:
+            try:
+                if path.endswith((".msc", ":")):
+                    os.startfile(path)
+                else:
+                    subprocess.Popen([path])
+                self.speak(f"Opening {app_name}.")
+                return True
+            except OSError:
+                pass
+        self.speak(f"I couldn't open {app_name}. Try Calculator or Notepad.")
+        return False
+
+    def open_site(self, name):
+        webbrowser.open("https://www." + name + ".com/")
+        self.speak(f"Opening {name}.")
+
     def google_search(self, query):
         """Perform Google search"""
         try:
             print(f"[SEARCH] Searching Google for: {query}")
-            search_url = f"https://www.google.com/search?q={query.replace(' ', '+')}"
+            search_url = f"https://www.google.com/search?q={quote_plus(query)}"
             webbrowser.open(search_url)
             # --- IMPROVEMENT ---
             self.speak(random.choice(self.search_ack).format(query=query))
@@ -299,24 +309,10 @@ class JarvisVoiceAssistant:
         
         print(f"[TARGET] Processing command: '{command}'")
         
-        # Remove wake word if present
-        original_command = command
-        for wake_word in self.wake_words:
-            if wake_word in command:
-                command = command.replace(wake_word, '').strip()
-                print(f"[RETRY] Removed wake word '{wake_word}': '{command}'")
-        
-        if not command:
-            print("[WARNING] Command empty after removing wake word")
-            # --- IMPROVEMENT ---
-            # The greeting was already spoken in the main loop,
-            # so we just return True to continue listening.
-            return True
-        
-        print(f"[SUCCESS] Final command to process: '{command}'")
-        
-        # Greeting commands
-        if any(word in command for word in ['hello', 'hi', 'hey']):
+        command = WAKE.sub("", command.lower()).strip(" .?!")
+        command = re.sub(r"^(?:please |can you |could you )+", "", command)
+        command = re.sub(r"[, ]+please$", "", command)
+        if not command or command in ("hello", "hi", "hey"):
             print("[WAVE] Greeting detected")
             self.speak(random.choice(self.greetings))
         
@@ -349,22 +345,14 @@ class JarvisVoiceAssistant:
             print("[PHONE] Application command detected")
             app_name = command.replace('open ', '').replace('launch ', '').replace('start ', '').strip()
             print(f"[TARGET] App to open: '{app_name}'")
-            if self.open_application(app_name):
-                self.speak(random.choice(self.confirmations))
-        
-        # Search commands
+            self.open_application(app_name)
         elif command.startswith(('search ', 'google ', 'look up ')):
-            print("[SEARCH] Search command detected")
-            query = command.replace('search ', '').replace('google ', '').replace('look up ', '').strip()
-            print(f"[TARGET] Search query: '{query}'")
-            if self.google_search(query):
-                self.speak(random.choice(self.confirmations))
-        
-        elif command.startswith(('what is ', 'who is ', 'when is ', 'where is ', 'how to ')):
-            print("[QUESTION] Question detected")
-            if self.google_search(command):
-                self.speak(random.choice(self.confirmations))
-        
+            query = re.sub(r"^(?:search(?: google)?(?: for)?|google|look up) ", "", command)
+            self.google_search(query)
+        elif command.startswith(('what is ', "what's ", 'who is ', 'when is ', 'where is ', 'how to ')) and not re.fullmatch(
+                r"(?:what is|what's) (?:the |my |today's |current )*(?:time|date|battery(?: level| status)?)", command):
+            self.google_search(command)
+
         # System information
         elif 'time' in command:
             print("[TIME] Time request detected")
@@ -430,7 +418,7 @@ class JarvisVoiceAssistant:
             pyautogui.screenshot().save(filename)
             self.speak(f"Screenshot saved as {filename}, sir.")
         
-        elif 'lock computer' in command or 'lock screen' in command:
+        elif command in ("lock computer", "lock screen", "lock my computer", "lock my screen"):
             print("[LOCK] Lock computer command")
             pyautogui.hotkey('win', 'l')
             self.speak("Locking computer, sir.")
@@ -463,8 +451,7 @@ class JarvisVoiceAssistant:
             try:
                 # Extract numbers and operation
                 expression = command.replace('calculate', '').strip()
-                # Simple evaluation (be careful with eval in production)
-                result = eval(expression)
+                result = calculate(expression)
                 self.speak(f"The result is {result}, sir.")
             except:
                 self.speak("Sorry sir, I couldn't calculate that.")
@@ -522,54 +509,31 @@ class JarvisVoiceAssistant:
         )
         self.speak(help_text)
     
+    def handle_phrase(self, phrase):
+        phrase = phrase.strip()
+        wake = WAKE.match(phrase)
+        if not wake and time.monotonic() >= self.follow_until:
+            return True
+        command = phrase[wake.end():] if wake else phrase
+        notify("Processing command", heard=phrase, reply="")
+        if not command:
+            self.speak("Yes?")
+        elif not self.process_command(command):
+            return False
+        self.follow_until = time.monotonic() + 30
+        return True
+
     def start_assistant(self):
-        """Start the voice assistant"""
-        
-        try:
-            while True:
-                command = self.listen_for_command()
-                
-                if command:
-                    print(f"[TARGET] Received command: '{command}'")
-                    sys.stdout.flush()
-                    # Check for wake word
-                    has_wake_word = any(wake_word in command for wake_word in self.wake_words)
-                    
-                    if has_wake_word:
-                        print("[SUCCESS] Wake word detected!")
-                        sys.stdout.flush()
-                        # --- IMPROVEMENT ---
-                        # Respond to wake word immediately
-                        self.speak(random.choice(self.greetings))
-                        
-                        if not self.process_command(command):
-                            break
-                        self.conversation_mode = True
-                        
-                        # Set conversation timeout
-                        def reset_conversation():
-                            time.sleep(30)
-                            self.conversation_mode = False
-                            print("[TIMER] Conversation mode timeout")
-                            sys.stdout.flush()
-                        
-                        threading.Thread(target=reset_conversation, daemon=True).start()
-                    
-                    elif self.conversation_mode:
-                        print("[TALK] Conversation mode active")
-                        sys.stdout.flush()
-                        if not self.process_command(command):
-                            break
-                    else:
-                        print(f"[WARNING] No wake word detected in: '{command}'")
-                        sys.stdout.flush()
-                        print(f"[LIGHT] Wake words are: {self.wake_words}")
-                        sys.stdout.flush()
-                
-        except KeyboardInterrupt:
-            print("\n[STOP] Keyboard interrupt detected")
-            sys.stdout.flush()
-            self.speak("Goodbye sir. Jarvis shutting down.")
+        notify("Calibrating microphone")
+        with self.microphone as source:
+            self.recognizer.adjust_for_ambient_noise(source, duration=.6)
+        while True:
+            # Close the microphone during speech playback to avoid hearing Jarvis.
+            with self.microphone as source:
+                phrase = self.listen_for_command(source)
+            if phrase and not self.handle_phrase(phrase):
+                return
+
 
 # This wrapper class is for integrating with a larger application.
 # It is not used by the main() function below but is kept for compatibility.
@@ -603,81 +567,18 @@ class VoiceAssistant:
         }
 
 def main():
-    """Main function"""
-    print("[ROBOT] Enhanced Jarvis Voice Assistant - Iron Man Experience")
-    sys.stdout.flush()
-    print("=" * 60)
-    sys.stdout.flush()
-    
-    # --- IMPROVEMENT ---
-    # Mock Settings class to fix ImportError and allow standalone execution
-    class Settings:
-        pass
-        
-    # Create settings instance
-    settings = Settings()
-    
+    notify("Starting microphone")
     try:
-        assistant = JarvisVoiceAssistant()
-        
-        print("\n[DOC] Voice Commands You Can Use:")
-        sys.stdout.flush()
-        print("=" * 40)
-        sys.stdout.flush()
-        print("[TARGET] Wake Words: 'Hey Jarvis', 'Jarvis', 'OK Jarvis', 'Hello Jarvis'")
-        sys.stdout.flush()
-        print("\n[TALK] Conversation:")
-        print("   • Hello, Hi, Hey")
-        print("   • How are you?")
-        print("   • What's your name?")
-        print("   • Thank you")
-        print("\n[PHONE] Applications:")
-        print("   • Open [app name] (calculator, notepad, gallery, etc.)")
-        print("   • Launch [app name]")
-        print("   • Start [app name]")
-        print("\n[SEARCH] Search & Questions:")
-        print("   • Search [query]")
-        print("   • Google [query]")
-        print("   • What is [question]?")
-        print("   • Who is [person]?")
-        print("   • How to [task]?")
-        print("\n[TIME] Information:")
-        print("   • What time is it?")
-        print("   • What's the date?")
-        print("   • Battery status")
-        print("   • System status")
-        print("\n[MUSIC] Media Control:")
-        print("   • Play music / Pause music")
-        print("   • Next song / Previous song")
-        print("   • Volume up / Volume down / Mute")
-        print("\n[COMPUTER] Computer Control:")
-        print("   • Take screenshot")
-        print("   • Lock computer")
-        print("\n[GAME] Fun Commands:")
-        print("   • Tell me a joke")
-        print("   • Flip a coin")
-        print("   • Roll a dice")
-        print("   • Calculate [expression]")
-        print("\n[QUESTION] Help: 'Help' or 'What can you do?'")
-        print("[DOOR] Exit: 'Goodbye', 'Exit', 'Shut down'")
-        
-        print("\n[ROBOT] Starting Jarvis...")
-        sys.stdout.flush()
-        print("[SPEAKER] Say 'Hey Jarvis' followed by your command")
-        sys.stdout.flush()
-        print("[STOP] Press Ctrl+C to stop")
-        sys.stdout.flush()
-        print("=" * 60)
-        sys.stdout.flush()
-        
-        assistant.start_assistant()
-        
-    except Exception as e:
-        print(f"[ERROR] Fatal error: {e}")
-        sys.stdout.flush()
-        import traceback
-        traceback.print_exc()
-        sys.stdout.flush()
+        JarvisVoiceAssistant().start_assistant()
+    except (OSError, AttributeError):
+        notify("Microphone unavailable. Check Windows permissions and the input device.")
+        return 1
+    except Exception:
+        notify("Voice assistant stopped unexpectedly. Restart to try again.")
+        return 1
+    notify("Voice assistant stopped")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

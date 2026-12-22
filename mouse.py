@@ -6,6 +6,12 @@ GestureWave Demo - Virtual Mouse with MediaPipe Hands
 - Right click with 2-finger tap (index + middle close)
 """
 
+import ctypes
+import sys
+import threading
+from cursor_filter import CursorFilter, margin
+from math import hypot
+from camera_window import CameraWindow
 import cv2
 import mediapipe as mp
 import pyautogui
@@ -13,6 +19,51 @@ import time
 
 # Disable pyautogui fail-safe (optional, but be careful!)
 pyautogui.FAILSAFE = False
+
+
+class ClickGuard:
+    """Return (freeze pointer, button to press) before any pointer movement."""
+    def __init__(self):
+        self.armed = False
+        self.previous = None
+        self.pending = None
+        self.until = 0
+        self.held = False
+        self.released = 0
+
+    def update(self, left, right, now):
+        opened = left > .45 and right > .32
+        previous = self.previous
+        self.previous = left, right
+        if not self.armed:
+            if opened:
+                self.armed = True
+                if self.held:
+                    self.released = now + .09
+                self.held = False
+            return self.held or now < self.released, None
+
+        # Use separate press and release thresholds to avoid repeated clicks.
+        button = "left" if left < .30 else "right" if right < .20 else None
+        if button:
+            self.held = True
+            self.armed = False
+            self.pending = None
+            return True, button
+
+        if self.pending is not None:
+            gap = self.previous[self.pending]
+            if now >= self.until or gap > self.start_gap - .025:
+                self.pending = None
+        if self.pending is None:
+            # Lock on the approach, before the index tip shifts onto the thumb.
+            for i, limit, closing in ((0, .85, .075), (1, .52, .055)):
+                if self.previous[i] < limit and previous[i] - self.previous[i] >= closing:
+                    self.pending = i
+                    self.start_gap = previous[i]
+                    self.until = now + .32
+                    break
+        return self.pending is not None or now < self.released, None
 
 
 class MediaPipeMouseDemo:
@@ -30,14 +81,15 @@ class MediaPipeMouseDemo:
         self.mp_draw = mp.solutions.drawing_utils
 
         # Smoothing
-        self.prev_x, self.prev_y = None, None
-        self.smoothing_factor = 0.2
-        self.last_update_time = 0
-        self.update_interval = 0.02  # ~50 FPS
+        self.cursor = CursorFilter()
+        self.speed = 50
+        self.overlay = None
+        self.guard = ClickGuard()
+        self.feedback = ""
 
         # Gesture cooldowns
         self.last_click_time = 0
-        self.click_cooldown = 0.5
+        self.click_cooldown = 0.25
 
         print("[GESTURE WAVE] Demo (MediaPipe) Initialized")
         print(f"Screen resolution: {self.screen_width}x{self.screen_height}")
@@ -63,65 +115,48 @@ class MediaPipeMouseDemo:
             landmarks.append((cx, cy))
         return landmarks
 
-    def control_mouse(self, index_finger):
-        """Smooth mouse control with fingertip"""
-        cx, cy = index_finger
-        screen_x = int((cx / 640) * self.screen_width)
-        screen_y = int((cy / 480) * self.screen_height)
+    def receive_speed(self):
+        for line in sys.stdin:
+            if line.strip().isdigit() and 0 <= int(line) <= 100:
+                self.speed = int(line)
+        self.running = False
 
-        if self.prev_x is None or self.prev_y is None:
-            self.prev_x, self.prev_y = screen_x, screen_y
-
-        smooth_x = int(self.prev_x + self.smoothing_factor * (screen_x - self.prev_x))
-        smooth_y = int(self.prev_y + self.smoothing_factor * (screen_y - self.prev_y))
-
-        current_time = time.time()
-        if current_time - self.last_update_time >= self.update_interval:
-            try:
-                pyautogui.moveTo(smooth_x, smooth_y)
-            except:
-                pass
-            self.last_update_time = current_time
-
-        self.prev_x, self.prev_y = smooth_x, smooth_y
+    def control_mouse(self, finger, speed):
+        x, y = self.cursor.update(finger.x, finger.y, self.screen_width,
+                                  self.screen_height, speed, time.monotonic())
+        pyautogui.moveTo(x, y, _pause=False)
 
     def control_clicks(self, landmarks):
-        """Detect pinch & gestures"""
-        current_time = time.time()
-        if current_time - self.last_click_time < self.click_cooldown:
-            return
-
-        # Thumb tip (4), Index tip (8), Middle tip (12)
-        thumb, index, middle = landmarks[4], landmarks[8], landmarks[12]
-
-        # Euclidean distances
-        thumb_index_dist = ((thumb[0] - index[0]) ** 2 + (thumb[1] - index[1]) ** 2) ** 0.5
-        index_middle_dist = ((index[0] - middle[0]) ** 2 + (index[1] - middle[1]) ** 2) ** 0.5
-
-        # Left click (pinch: thumb+index close)
-        if thumb_index_dist < 40:
-            pyautogui.click(button="left")
-            print("[MOUSE] Left Click")
-            self.last_click_time = current_time
-
-        # Right click (index + middle close)
-        elif index_middle_dist < 40:
-            pyautogui.click(button="right")
-            print("[MOUSE] Right Click")
-            self.last_click_time = current_time
+        def gap(a,b):
+            return hypot(landmarks[a][0]-landmarks[b][0],landmarks[a][1]-landmarks[b][1])
+        span = max(1, gap(5,17), .85*gap(0,9))
+        left, right = gap(4,8)/span, gap(8,12)/span
+        now = time.monotonic()
+        freeze, button = self.guard.update(left, right, now)
+        if button:
+            if now-self.last_click_time >= self.click_cooldown:
+                pyautogui.click(button=button, _pause=False)
+                self.feedback = button.title()+" click"
+                self.last_click_time = now
+        return freeze
 
     def run(self):
         if not self.initialize_camera():
             return False
 
         self.running = True
+        if "--managed" in sys.argv:
+            threading.Thread(target=self.receive_speed, daemon=True).start()
         print("\n[START] Demo started! Move your index finger to control the mouse.")
         print("Controls:")
         print("  Pinch (thumb+index) -> Left click")
         print("  Index+middle close -> Right click")
-        print("  Q - Quit, M - Toggle mouse mode")
-
+        user = ctypes.windll.user32
+        user.GetForegroundWindow.restype = ctypes.c_void_p
+        f8 = False
         try:
+            self.overlay = CameraWindow(user)
+            self.overlay.mouse_mode(True)
             while self.running:
                 ret, frame = self.cap.read()
                 if not ret:
@@ -133,39 +168,37 @@ class MediaPipeMouseDemo:
                 rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 results = self.hands.process(rgb_frame)
 
-                if results.multi_hand_landmarks:
-                    for hand_landmarks in results.multi_hand_landmarks:
-                        self.mp_draw.draw_landmarks(
-                            frame, hand_landmarks, self.mp_hands.HAND_CONNECTIONS
-                        )
-
-                        landmarks = self.fingers_position(hand_landmarks, w, h)
-                        index_finger = landmarks[8]
-
-                        if self.mouse_mode:
-                            self.control_mouse(index_finger)
-                            self.control_clicks(landmarks)
-
-                cv2.putText(
-                    frame,
-                    f"Mouse: {'ON' if self.mouse_mode else 'OFF'}",
-                    (10, h - 20),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7,
-                    (0, 255, 0),
-                    2,
-                )
-
-                cv2.imshow("GestureWave (MediaPipe)", frame)
-
-                key = cv2.waitKey(1) & 0xFF
-                if key == ord("q") or key == 27:
-                    print("[STOP] Stopping demo...")
+                if user.GetAsyncKeyState(0x78) & 0x8000:
                     break
-                elif key == ord("m"):
+                pressed = bool(user.GetAsyncKeyState(0x77) & 0x8000)
+                if pressed and not f8:
                     self.mouse_mode = not self.mouse_mode
-                    self.prev_x, self.prev_y = None, None
-                    print(f"[MOUSE] Mouse control: {'ON' if self.mouse_mode else 'OFF'}")
+                    self.overlay.mouse_mode(self.mouse_mode)
+                    self.cursor = CursorFilter()
+                    self.guard = ClickGuard()
+                f8 = pressed
+                status = "Show your hand"
+                speed = self.speed
+                if results.multi_hand_landmarks:
+                    hand = results.multi_hand_landmarks[0]
+                    self.mp_draw.draw_landmarks(frame, hand, self.mp_hands.HAND_CONNECTIONS)
+                    landmarks = self.fingers_position(hand,w,h)
+                    cv2.circle(frame, landmarks[8], 10, (195,245,50), -1)
+                    if self.mouse_mode:
+                        locked = self.control_clicks(landmarks)
+                        if not locked:
+                            self.control_mouse(hand.landmark[8], speed)
+                        status = "Aim locked" if locked else "Tracking"
+                        if time.monotonic()-self.last_click_time < .45:
+                            status = self.feedback
+                else:
+                    self.cursor = CursorFilter()
+                    self.guard = ClickGuard()
+                if not self.mouse_mode:
+                    status = "Paused"
+                mx, my = round(w*margin(speed)), round(h*margin(speed))
+                cv2.rectangle(frame,(mx,my),(w-mx,h-my),(200,200,200),1)
+                self.overlay.render(cv2, cv2.resize(frame,(288,216)), f"Mouse {speed}%  |  {status}")
 
         except KeyboardInterrupt:
             print("\n[INTERRUPT] Demo interrupted")
@@ -178,7 +211,9 @@ class MediaPipeMouseDemo:
         self.running = False
         if self.cap:
             self.cap.release()
-        cv2.destroyAllWindows()
+        self.hands.close()
+        if self.overlay:
+            self.overlay.root.destroy()
         print("[CLEANUP] Demo cleanup completed")
 
 

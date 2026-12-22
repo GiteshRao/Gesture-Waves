@@ -1,0 +1,48 @@
+# GestureWave - Python dependencies
+#
+# These packages power the local gesture / voice controllers that live next to
+# the web app (gesture_mouse.py, mouse.py, keyboard_gesture.py,
+# enhanced_keyboard_gesture.py, debug_keyboard_gesture.py, test_*.py, voice.py).
+#
+# The React + Express web UI (client/, server/, shared/) does NOT use this file;
+# its dependencies are declared in package.json and installed with npm/pnpm.
+#
+# Tested target: Python 3.10 (see GESTURE_KEYBOARD_README.md), Windows x64.
+# Verified against CPython 3.10.11 installed at .tools\Python310 in this repo.
+#
+#   .tools\Python310\python.exe -m pip install -r requirements.txt
+#   .tools\Python310\python.exe keyboard_gesture.py
+#
+# A working webcam and microphone are required at runtime.
+
+# --- Hand tracking / computer vision -------------------------------------------
+# cv2 is imported by every tracking script. mediapipe already depends on
+# opencv-contrib-python, so that package (a superset of opencv-python) is the one
+# listed here: installing both leaves two distributions owning the same cv2/
+# directory and whichever wheel is overwritten last wins.
+opencv-contrib-python==4.11.0.86
+
+# MediaPipe is pinned to 0.10.14 on purpose. Later 0.10.x builds ship only the
+# Task API and no longer expose the legacy mp.solutions.hands /
+# mp.solutions.drawing_utils helpers that mouse.py, keyboard_gesture.py,
+# enhanced_keyboard_gesture.py and the test scripts call directly.
+mediapipe==0.10.14
+
+# mediapipe 0.10.14 ships wheels built against the numpy 1.x ABI; numpy 2.x is
+# pulled in by newer transitive deps and then crashes at import time.
+numpy==1.26.4
+
+# --- Mouse and keyboard automation ---------------------------------------------
+# pyautogui moves the cursor and sends key presses; Pillow/pyscreeze come in as
+# its own dependencies and are listed only to pin a known-good floor.
+pyautogui>=0.9.54
+Pillow>=10.0
+pyscreeze>=1.0
+
+# --- Voice assistant (voice.py) ------------------------------------------------
+SpeechRecognition>=3.10
+PyAudio>=0.2.14          # microphone capture backend for SpeechRecognition
+pyttsx3>=2.90            # offline text-to-speech (SAPI5 on Windows)
+comtypes>=1.2            # required by pyttsx3 on Windows
+psutil>=5.9              # process/system queries used by voice commands
+pywin32>=306; sys_platform == "win32"   # COM access and winsound support

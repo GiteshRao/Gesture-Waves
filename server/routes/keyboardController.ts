@@ -1,116 +1,119 @@
 import { RequestHandler } from "express";
-import { spawn, ChildProcess, exec } from "child_process";
-import path from "path";
+import { ChildProcess, spawn } from "child_process";
+import { spawnPython, spawnPythonScript } from "../pythonRuntime";
 
 let keyboardProcess: ChildProcess | null = null;
 
-export const startKeyboardControl: RequestHandler = (req, res) => {
+function stopProcess() {
+  if (!keyboardProcess) return false;
+  keyboardProcess.kill();
+  keyboardProcess = null;
+  return true;
+}
+
+export const startKeyboardControl: RequestHandler = async (_req, res) => {
   try {
     // If already running, stop it first
-    if (keyboardProcess) {
-      keyboardProcess.kill();
-      keyboardProcess = null;
-    }
+    stopProcess();
 
-    // Path to the Python script
-    const pythonScriptPath = path.join(process.cwd(), "keyboard_gesture.py");
-    
-    // Use Python 3.10 specifically to ensure MediaPipe is available
-    const pythonCommand = "py";
-    const pythonArgs = ["-3.10", pythonScriptPath];
-    
-    console.log(`Using Python command: ${pythonCommand} ${pythonArgs.join(' ')}`);
-    
-    // Spawn the Python process
-    keyboardProcess = spawn(pythonCommand, pythonArgs);
-    
-    keyboardProcess.stdout?.on("data", (data) => {
+    const child = await spawnPythonScript("keyboard_gesture.py");
+    keyboardProcess = child;
+
+    console.log(`Keyboard control running with Python pid ${child.pid}`);
+
+    child.stdout?.on("data", (data) => {
       console.log(`Python stdout: ${data}`);
     });
-    
-    keyboardProcess.stderr?.on("data", (data) => {
+
+    child.stderr?.on("data", (data) => {
       console.error(`Python stderr: ${data}`);
     });
-    
-    keyboardProcess.on("error", (error) => {
+
+    child.on("error", (error) => {
       console.error(`Python process error: ${error.message}`);
-      keyboardProcess = null;
+      if (keyboardProcess === child) keyboardProcess = null;
     });
-    
-    keyboardProcess.on("close", (code) => {
+
+    child.on("close", (code) => {
       console.log(`Python process exited with code ${code}`);
-      keyboardProcess = null;
+      if (keyboardProcess === child) keyboardProcess = null;
     });
-    
-    res.status(200).json({ 
-      success: true, 
-      message: "Keyboard control started successfully using Python 3.10" 
+
+    res.status(200).json({
+      success: true,
+      message: `Keyboard control started (python pid ${child.pid})`,
     });
   } catch (error) {
-    console.error("Error starting keyboard control:", error);
-    res.status(500).json({ 
-      success: false, 
-      message: "Failed to start keyboard control: " + (error instanceof Error ? error.message : String(error))
+    keyboardProcess = null;
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Error starting keyboard control:", message);
+    res.status(500).json({
+      success: false,
+      message: "Failed to start keyboard control: " + message,
     });
   }
 };
 
-export const stopKeyboardControl: RequestHandler = (req, res) => {
+export const stopKeyboardControl: RequestHandler = (_req, res) => {
   try {
-    if (keyboardProcess) {
-      keyboardProcess.kill();
-      keyboardProcess = null;
-      res.status(200).json({ 
-        success: true, 
-        message: "Keyboard control stopped successfully" 
-      });
-    } else {
-      res.status(200).json({ 
-        success: true, 
-        message: "Keyboard control was not running" 
-      });
-    }
+    const wasRunning = stopProcess();
+    res.status(200).json({
+      success: true,
+      message: wasRunning
+        ? "Keyboard control stopped successfully"
+        : "Keyboard control was not running",
+    });
   } catch (error) {
     console.error("Error stopping keyboard control:", error);
-    res.status(500).json({ 
-      success: false, 
-      message: "Failed to stop keyboard control: " + (error instanceof Error ? error.message : String(error))
+    res.status(500).json({
+      success: false,
+      message: "Failed to stop keyboard control: " + (error instanceof Error ? error.message : String(error)),
     });
   }
 };
 
-export const openNotepad: RequestHandler = (req, res) => {
+export const openNotepad: RequestHandler = (_req, res) => {
   try {
-    // Open Notepad
-    exec('notepad.exe', (error) => {
-      if (error) {
-        console.error("Error opening Notepad:", error);
-        res.status(500).json({ 
-          success: false, 
-          message: "Failed to open Notepad: " + error.message 
+    // Notepad never exits on its own, so wait for the process to start rather
+    // than for it to finish -- waiting for exit would hang this request.
+    const child = spawn("notepad.exe", [], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: false,
+    });
+
+    child.once("error", (error) => {
+      console.error("Error opening Notepad:", error);
+      if (!res.headersSent) {
+        res.status(500).json({
+          success: false,
+          message: "Failed to open Notepad: " + error.message,
         });
-      } else {
-        console.log("Notepad opened successfully");
-        res.status(200).json({ 
-          success: true, 
-          message: "Notepad opened successfully" 
+      }
+    });
+
+    child.once("spawn", () => {
+      console.log("Notepad opened successfully");
+      child.unref();
+      if (!res.headersSent) {
+        res.status(200).json({
+          success: true,
+          message: "Notepad opened successfully",
         });
       }
     });
   } catch (error) {
     console.error("Error opening Notepad:", error);
-    res.status(500).json({ 
-      success: false, 
-      message: "Failed to open Notepad: " + (error instanceof Error ? error.message : String(error))
+    res.status(500).json({
+      success: false,
+      message: "Failed to open Notepad: " + (error instanceof Error ? error.message : String(error)),
     });
   }
 };
 
-export const focusNotepad: RequestHandler = (req, res) => {
+export const focusNotepad: RequestHandler = async (_req, res) => {
   try {
-    const pythonCommand = "py";
     const pythonArgs = [
-      "-3.10",
       "-c",
       `
 import ctypes
@@ -143,7 +146,7 @@ except Exception as e:
       `.trim()
     ];
 
-    const child = spawn(pythonCommand, pythonArgs);
+    const child = await spawnPython(pythonArgs);
 
     let stdoutBuf = "";
     let stderrBuf = "";
@@ -153,6 +156,7 @@ except Exception as e:
 
     child.on("error", (error) => {
       console.error("Python process error:", error);
+      if (res.headersSent) return;
       res.status(500).json({
         success: false,
         message: "Python process error: " + error.message,
@@ -160,6 +164,7 @@ except Exception as e:
     });
 
     child.on("close", (code) => {
+      if (res.headersSent) return;
       if (code === 0 && stdoutBuf.includes("OK")) {
         res.status(200).json({
           success: true,
@@ -182,7 +187,7 @@ except Exception as e:
   }
 };
 
-export const pressKey: RequestHandler = (req, res) => {
+export const pressKey: RequestHandler = async (req, res) => {
   try {
     const keyRaw = req.body?.key;
     const key = typeof keyRaw === "string" ? keyRaw.trim() : "";
@@ -194,9 +199,7 @@ export const pressKey: RequestHandler = (req, res) => {
       });
     }
 
-    const pythonCommand = "py";
     const pythonArgs = [
-      "-3.10",
       "-c",
       `
 import ctypes, time, sys
@@ -237,7 +240,7 @@ except Exception as e:
       key,
     ];
 
-    const child = spawn(pythonCommand, pythonArgs);
+    const child = await spawnPython(pythonArgs);
 
     let stderrBuf = "";
     child.stderr?.on("data", (d) => (stderrBuf += d.toString()));
@@ -247,6 +250,7 @@ except Exception as e:
     });
 
     child.on("close", (code) => {
+      if (res.headersSent) return;
       if (code === 0) {
         res.status(200).json({
           success: true,

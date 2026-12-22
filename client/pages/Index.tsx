@@ -65,7 +65,9 @@ export default function Index() {
                   Start Free Trial
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </Button>
-
+                <Button size="lg" variant="outline" className="border-gray-600 text-white hover:bg-gray-900 text-lg h-12">
+                  Watch Demo
+                </Button>
               </div>
 
               <div className="flex items-center gap-6 text-sm text-gray-400">
@@ -151,6 +153,34 @@ export default function Index() {
                 </p>
               </div>
             </div>
+
+            {/* Feature 5 */}
+            <div onClick={() => navigate('/presentation-mode')} className="group relative p-6 rounded-xl border border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-300 cursor-pointer">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-600/0 to-cyan-600/0 group-hover:from-blue-600/10 group-hover:to-cyan-600/10 rounded-xl transition-all duration-300"></div>
+              <div className="relative">
+                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <Presentation className="w-6 h-6" />
+                </div>
+                <h3 className="text-xl font-semibold mb-2">Presentation Mode</h3>
+                <p className="text-gray-400">
+                  Control presentations with gesture-based slide navigation
+                </p>
+              </div>
+            </div>
+
+            {/* Feature 6 */}
+            <div onClick={() => navigate('/gaming-mode')} className="group relative p-6 rounded-xl border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-300 cursor-pointer">
+              <div className="absolute inset-0 bg-gradient-to-br from-purple-600/0 to-pink-600/0 group-hover:from-purple-600/10 group-hover:to-pink-600/10 rounded-xl transition-all duration-300"></div>
+              <div className="relative">
+                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  <Gamepad2 className="w-6 h-6" />
+                </div>
+                <h3 className="text-xl font-semibold mb-2">Gaming Mode</h3>
+                <p className="text-gray-400">
+                  Immersive gesture-based controls for a new dimension of gaming
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -192,11 +222,11 @@ export default function Index() {
                 </div>
                 <h3 className="text-2xl font-semibold mb-3">Gaming</h3>
                 <p className="text-gray-300 mb-4">
-                  Immersive gesture-based controls for a new dimension of gaming. Intuitive, responsive, and fun.
+                  Move your hand to jump, slide, or switch lanes. Customize the keys for your game.
                 </p>
-                <div className="flex items-center text-purple-400 font-medium">
-                  Learn more <ArrowRight className="w-4 h-4 ml-2" />
-                </div>
+                <a href="/gaming-mode" className="flex items-center text-purple-400 font-medium">
+                  Open Gaming Mode <ArrowRight className="w-4 h-4 ml-2" />
+                </a>
               </div>
             </div>
           </div>

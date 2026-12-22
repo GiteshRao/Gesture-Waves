@@ -5,7 +5,53 @@ import { useEffect, useState } from "react";
 export default function VirtualMouse() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isGestureActive, setIsGestureActive] = useState(false);
+  const [speed, setSpeed] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("gesturewave.mouse.speed") ?? 50);
+      if (Number.isInteger(saved) && saved >= 0 && saved <= 100) return saved;
+    } catch {}
+    return 50;
+  });
+  const [speedError, setSpeedError] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem("gesturewave.mouse.speed", String(speed)); } catch {}
+    setSpeedError(false);
+    if (!isGestureActive) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/gesture/speed", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ speed }),
+          signal: controller.signal,
+        });
+        if (!response.ok) setSpeedError(true);
+      } catch {
+        if (!controller.signal.aborted) setSpeedError(true);
+      }
+    }, 65);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [speed, isGestureActive]);
   const [statusMessage, setStatusMessage] = useState("Ready to start gesture control");
+
+  useEffect(() => {
+    let cancelled = false;
+    async function sync() {
+      try {
+        const response = await fetch("/api/gesture/status");
+        if (!response.ok) return;
+        const { active } = await response.json();
+        if (!cancelled && active !== isGestureActive) {
+          setIsGestureActive(active);
+          setStatusMessage(active ? "Virtual Mouse running" : "Virtual Mouse stopped. If unexpected, check camera availability.");
+        }
+      } catch { /* Retry on the next status check. */ }
+    }
+    sync();
+    const timer = window.setInterval(sync, 1500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [isGestureActive]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -112,7 +158,7 @@ export default function VirtualMouse() {
                   <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent"> Cursor</span>
                 </h1>
                 <p className="text-xl text-gray-300 max-w-lg">
-                  Precise pointer control powered by hand gesture recognition. Click, drag, and interact naturally.
+                  Point with your index finger. Keep it steady while you bring another fingertip to it.
                 </p>
               </div>
 
@@ -134,10 +180,35 @@ export default function VirtualMouse() {
                 </Button>
               </div>
 
+              <div className="rounded-xl border border-purple-400/25 bg-slate-900/70 p-5">
+                <label htmlFor="mouse-speed" className="flex justify-between font-semibold">
+                  Mouse sensitivity
+                  <output className="tabular-nums text-teal-200">{speed}%</output>
+                </label>
+                <input id="mouse-speed" type="range" min="0" max="100" value={speed}
+                  onChange={event => setSpeed(event.target.valueAsNumber)}
+                  className="mt-3 w-full cursor-pointer accent-teal-300" />
+                <div className="flex justify-between text-sm text-slate-300">
+                  <span>Precise</span>
+                  <button onClick={() => setSpeed(50)} className="underline">Reset to 50%</button>
+                  <span>Fast</span>
+                </div>
+                <p className="mt-3 text-sm text-slate-300">Raise sensitivity to cross the screen with less hand movement.</p>
+                {speedError && <p role="alert" className="text-rose-300">Could not apply speed. Check that the mouse is running.</p>}
+              </div>
+              <div className="rounded-xl border border-purple-400/25 bg-slate-900/70 p-4 text-sm text-slate-200 space-y-2">
+                <p><strong className="text-teal-200">Left click</strong> · Touch your thumb to your index fingertip.</p>
+                <p><strong className="text-teal-200">Right click</strong> · Bring your middle fingertip to your index fingertip. Keep your thumb apart.</p>
+                <p className="text-slate-400">Spread your fingers before each click. The pointer holds still during the pinch.</p>
+              </div>
               {/* Status Message */}
               <div className="p-4 rounded-lg bg-slate-800/50 border border-slate-700">
                 <p className="text-sm text-gray-200">
                   <span className="font-medium">Status:</span> {statusMessage}
+                </p>
+                <p className="mt-2 text-sm text-purple-200">
+                  F8 pauses or resumes tracking. Drag the floating camera while paused.
+                  F9 stops the mouse.
                 </p>
               </div>
 
@@ -226,7 +297,7 @@ export default function VirtualMouse() {
                 </div>
                 <h3 className="text-2xl font-semibold mb-3">Multiple Click Types</h3>
                 <p className="text-gray-400 mb-4">
-                  Support for left, right, middle, and custom click actions.
+                  Use two fingertip gestures to select items or open context menus.
                 </p>
                 <ul className="space-y-2 text-sm text-gray-300">
                   <li className="flex items-center gap-2">
@@ -235,7 +306,7 @@ export default function VirtualMouse() {
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-4 h-4 text-cyan-400" />
-                    <span>Drag & drop</span>
+                    <span>Pointer lock during clicks</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="w-4 h-4 text-cyan-400" />

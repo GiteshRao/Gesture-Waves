@@ -24,4 +24,12 @@ dist-ssr
 *.sw?
 
 .config/
-!.env
+.env
+.env.*
+!.env.example
+.tools/
+__pycache__/
+*.py[cod]
+.venv/
+screenshot_*.png
+
