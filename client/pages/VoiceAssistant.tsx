@@ -15,6 +15,7 @@ export default function VoiceAssistant() {
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [speech, setSpeech] = useState({ heard: "", reply: "" });
   useEffect(() => {
+    if (import.meta.env.MODE === "hosted") return;
     let closed = false;
     async function sync() {
       try {
@@ -289,7 +290,7 @@ export default function VoiceAssistant() {
                       : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
                   } text-white border-0 text-lg h-12`}
                   onClick={handleTryVoiceAssistant}
-                  disabled={isBrowserListening}
+                  disabled={isBrowserListening || import.meta.env.MODE === "hosted"}
                 >
                   {isVoiceActive
                     ? "Stop Voice Assistant"

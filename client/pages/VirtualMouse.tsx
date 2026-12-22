@@ -36,6 +36,7 @@ export default function VirtualMouse() {
   const [statusMessage, setStatusMessage] = useState("Ready to start gesture control");
 
   useEffect(() => {
+    if (import.meta.env.MODE === "hosted") return;
     let cancelled = false;
     async function sync() {
       try {
@@ -171,6 +172,7 @@ export default function VirtualMouse() {
                       : "bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700"
                   } text-white border-0 text-lg h-12`}
                   onClick={handleTryVirtualMouse}
+                  disabled={import.meta.env.MODE === "hosted"}
                 >
                   {isGestureActive ? "Stop Virtual Mouse" : "Try Virtual Mouse"}
                   <ArrowRight className="w-5 h-5 ml-2" />

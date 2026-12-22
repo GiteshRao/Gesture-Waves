@@ -62,6 +62,7 @@ export default function VirtualKeyboard() {
 
               <div className="flex flex-col sm:flex-row gap-4">
                 <Button
+                  disabled={import.meta.env.MODE === "hosted"}
                   onClick={() => {
                     setShowKeyboard(true);
                     // Call API to open Notepad

@@ -22,6 +22,12 @@ export function App() {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          {import.meta.env.MODE === "hosted" && (
+            <aside className="fixed bottom-3 left-1/2 z-[60] w-max max-w-[94vw] -translate-x-1/2 rounded-xl border border-purple-400/40 bg-slate-950 px-5 py-3 text-center text-sm text-white shadow-xl">
+              Dashboard preview · Desktop controls require Windows.{" "}
+              <a className="text-teal-300 underline" href="https://github.com/GiteshRao/Gesture-Waves#install-and-run" target="_blank" rel="noopener noreferrer">Install locally</a>
+            </aside>
+          )}
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/voice-assistant" element={<VoiceAssistant />} />

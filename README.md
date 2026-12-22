@@ -139,6 +139,18 @@ Outside the follow-up window, say **“Jarvis, stop listening”** or click **St
 | Gestures appear but the game does nothing | Leave Practice, focus the game, and check that the window title and key bindings match. |
 | Voice recognition fails | Check the default input device, internet connection, and dashboard status. Speak after calibration. |
 
+## Render dashboard preview
+
+Use **New → Blueprint** in Render and connect this repository on `master`. The [Blueprint](render.yaml) builds a static dashboard with client-side routing. For manual setup, create a **Static Site** with these settings.
+
+| Setting | Value |
+| --- | --- |
+| Build command | `npm ci --include=dev && npm run build:preview` |
+| Publish directory | `dist/spa` |
+| Rewrite | `/*` to `/index.html` |
+
+The preview disables desktop controls and skips Python installation. Run the [Windows setup](#install-and-run) to use the webcam, desktop voice assistant, and keyboard or mouse automation on your PC.
+
 ## Development
 
 The [React client](client/) uses TypeScript, Vite, and Tailwind CSS. [Express routes](server/routes/) launch local Python processes through the [runtime resolver](server/pythonRuntime.ts). The controllers use OpenCV and MediaPipe for hand tracking, and PyAutoGUI or Windows input events for desktop control.

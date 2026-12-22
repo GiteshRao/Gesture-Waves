@@ -396,6 +396,7 @@ export default function GamingMode() {
                 (game) => (
                   <button
                     key={game}
+                    disabled={import.meta.env.MODE === "hosted"}
                     className={btn + " mb-3 w-full bg-teal-700"}
                     onClick={() => start(false, game)}
                   >
@@ -431,6 +432,7 @@ export default function GamingMode() {
                 <button
                   className={btn + " flex-1 bg-white/10"}
                   onClick={() => start(true)}
+                  disabled={import.meta.env.MODE === "hosted"}
                 >
                   Practice
                 </button>
@@ -438,7 +440,7 @@ export default function GamingMode() {
                   className={
                     btn + " flex-1 bg-gradient-to-r from-purple-600 to-pink-600"
                   }
-                  disabled={!!gameTitle.trim() && gameTitle.trim().length < 3}
+                  disabled={import.meta.env.MODE === "hosted" || (!!gameTitle.trim() && gameTitle.trim().length < 3)}
                   onClick={() => start(false)}
                 >
                   <Play size={16} /> Start live

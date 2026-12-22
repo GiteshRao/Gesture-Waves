@@ -133,6 +133,7 @@ export default function PresentationMode() {
               <div className="flex flex-col sm:flex-row gap-4">
                 <Button
                   onClick={handleTogglePresentation}
+                  disabled={import.meta.env.MODE === "hosted"}
                   size="lg"
                   className={`${
                     isPresentationActive
@@ -344,6 +345,7 @@ export default function PresentationMode() {
               </p>
               <Button
                 onClick={handleTogglePresentation}
+                disabled={import.meta.env.MODE === "hosted"}
                 size="lg"
                 className={`${
                   isPresentationActive
