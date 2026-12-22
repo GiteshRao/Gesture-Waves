@@ -153,7 +153,16 @@ Outside the follow-up window, say **“Jarvis, stop listening”** or click **St
 | Gaming | Play Orbit Dash. Pinch to play or pause and swipe to move, jump or duck. |
 | Voice | Ask Jarvis to tell the time, open a tool or search. Speech support varies by browser and audio may be sent to its recognition service. Typed commands also work. |
 
-Browser controls operate within GestureWave. The instructions above for controlling Windows, native apps, and external games apply to the desktop edition.
+### Poki controls in Chrome
+
+1. Open [Gaming Mode](https://gesture-waves-preview.onrender.com/gaming-mode) in desktop Chrome. Download the [extension ZIP](https://gesture-waves-preview.onrender.com/gesturewave-chrome.zip) and extract it to a permanent folder.
+2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select the folder containing `manifest.json`. Refresh Gaming Mode.
+3. Choose **Start Subway Surfers** or **Start Temple Run 2**. Allow the camera on GestureWave. Keep the floating preview and the GestureWave tab open. Click Play inside the game to focus it.
+4. Swipe left, right, up or down for the corresponding arrow. Adjust sensitivity in the preview. Close the preview to stop.
+
+The extension relays directions to the selected game frame. Camera frames stay on your device. The connection indicator confirms a focused game canvas, not whether the game accepted the key. If synthetic keys are ignored, use the Windows edition. Native apps and other external games still require the Windows edition. No local server is needed for these two launchers.
+
+For maintainers, the extension source is in [extension](extension). Rebuild the archive with `tar.exe -a -cf public/gesturewave-chrome.zip -C extension manifest.json bridge.js worker.js player.js` on Windows after editing it.
 
 Render uses [render.yaml](render.yaml) with SKIP_INSTALL_DEPS=true, an npm-only build and a rewrite to index.html. To test the hosted build, run `npm run build:preview` followed by `npx vite preview --outDir dist/spa`.
 

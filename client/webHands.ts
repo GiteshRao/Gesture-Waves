@@ -81,6 +81,7 @@ export async function camera(
   onFrame: (hand: NormalizedLandmark[] | undefined, now: number) => void,
   fail: (e: Error) => void,
   progress: (message: string) => void,
+  clock: Window = window,
 ) {
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error(
@@ -89,11 +90,11 @@ export async function camera(
   let timer: number;
   const stage = (message: string, seconds: number, recovery: string) => {
     if (signal.aborted) return;
-    window.clearTimeout(timer);
+    clock.clearTimeout(timer);
     progress(message);
-    timer = window.setTimeout(() => fail(new Error(recovery)), seconds * 1000);
+    timer = clock.setTimeout(() => fail(new Error(recovery)), seconds * 1000);
   };
-  signal.addEventListener("abort", () => window.clearTimeout(timer), {
+  signal.addEventListener("abort", () => clock.clearTimeout(timer), {
     once: true,
   });
   stage(
@@ -177,7 +178,7 @@ export async function camera(
   signal.addEventListener(
     "abort",
     () => {
-      cancelAnimationFrame(id);
+      clock.cancelAnimationFrame(id);
       ctx.clearRect(0, 0, 320, 240);
     },
     { once: true },
@@ -186,7 +187,7 @@ export async function camera(
     if (signal.aborted) return;
     try {
       if (video.readyState >= 2 && last !== video.currentTime) {
-        if (last === -1) window.clearTimeout(timer);
+        if (last === -1) clock.clearTimeout(timer);
         last = video.currentTime;
         const hand = tracker.detectForVideo(video, now).landmarks[0];
         ctx.clearRect(0, 0, 320, 240);
@@ -203,10 +204,10 @@ export async function camera(
         }
         onFrame(hand, now);
       }
-      if (!signal.aborted) id = requestAnimationFrame(loop);
+      if (!signal.aborted) id = clock.requestAnimationFrame(loop);
     } catch (e) {
       fail(e as Error);
     }
   }
-  id = requestAnimationFrame(loop);
+  id = clock.requestAnimationFrame(loop);
 }

@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "GestureWave for Poki",
+  "description": "Send four directional swipes from GestureWave Gaming Mode to the selected Poki game.",
+  "version": "1.0.0",
+  "permissions": ["storage"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://gesture-waves-preview.onrender.com/*"],
+      "js": ["bridge.js"]
+    },
+    {
+      "matches": [
+        "https://5dd312fa-015f-11ea-ad56-9cb6d0d995f7.gdn.poki.com/*",
+        "https://84938be4-42ce-42a8-9968-2f5f2a7618d8.gdn.poki.com/*"
+      ],
+      "all_frames": true,
+      "js": ["player.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

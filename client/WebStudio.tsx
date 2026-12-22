@@ -1,3 +1,4 @@
+import { Poki } from "./Poki";
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Camera, MousePointer2 } from "lucide-react";
@@ -25,7 +26,7 @@ const modes = [
   [
     "gaming-mode",
     "Gaming Mode",
-    "Play Orbit Dash with short flicks and pinches. External games require the Windows edition.",
+    "Play Orbit Dash with short flicks and pinches.",
   ],
   [
     "voice-assistant",
@@ -291,6 +292,7 @@ export default function WebStudio() {
         ))}
       </nav>
       <h2 className="text-3xl font-bold mb-2">{mode[1]} controls</h2>
+      {path === "gaming-mode" && <Poki level={level} busy={running} />}
       <p>{mode[2]}</p>
       <div
         className={
