@@ -97,7 +97,7 @@ export async function camera(
     once: true,
   });
   stage(
-    "Allow camera access in your browser�",
+    "Allow camera access in your browser...",
     30,
     "Camera permission timed out. Allow camera access in site settings and retry in Chrome or Edge.",
   );
@@ -119,7 +119,7 @@ export async function camera(
     stream.getVideoTracks()[0].onended = () =>
       fail(new Error("Camera disconnected."));
     stage(
-      "Starting video�",
+      "Starting video...",
       10,
       "No video received. Close other camera apps and retry.",
     );
@@ -127,7 +127,7 @@ export async function camera(
     video.srcObject = stream;
     await video.play();
     stage(
-      "Camera on � Loading hand tracker�",
+      "Camera on - Loading hand tracker...",
       60,
       "Tracker timed out. Check your connection and retry with hardware acceleration enabled.",
     );
@@ -166,7 +166,7 @@ export async function camera(
   ] = await Promise.all([startVideo(), loadTracker()]);
   if (signal.aborted) return;
   stage(
-    "Starting hand detection�",
+    "Starting hand detection...",
     10,
     "Camera frames stalled. Stop other video apps and retry.",
   );
